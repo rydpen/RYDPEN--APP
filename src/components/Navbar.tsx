@@ -14,19 +14,19 @@ const Navbar = () => {
   const location = useLocation();
 
   return (
-    <nav className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-5xl">
-      <div className="glass rounded-2xl px-6 py-3 flex items-center justify-between">
-        <Link to="/" className="text-xl font-bold tracking-tight text-foreground">
+    <nav className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-3xl">
+      <div className="glass rounded-xl px-4 py-2 flex items-center justify-between">
+        <Link to="/" className="text-base font-bold tracking-tight text-foreground">
           Rydpen
         </Link>
 
         {/* Desktop */}
-        <div className="hidden md:flex items-center gap-8">
+        <div className="hidden md:flex items-center gap-6">
           {navLinks.map((link) => (
             <Link
               key={link.path}
               to={link.path}
-              className={`text-sm font-medium transition-colors hover:text-foreground ${
+              className={`text-xs font-medium transition-colors hover:text-foreground ${
                 location.pathname === link.path ? "text-foreground" : "text-muted-foreground"
               }`}
             >
@@ -35,7 +35,7 @@ const Navbar = () => {
           ))}
           <Link
             to="/contact"
-            className="px-5 py-2 text-sm font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
+            className="px-4 py-1.5 text-xs font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
           >
             Contact
           </Link>
@@ -59,7 +59,7 @@ const Navbar = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
-            className="glass rounded-2xl mt-2 px-6 py-4 flex flex-col gap-4 md:hidden"
+            className="glass rounded-xl mt-2 px-4 py-3 flex flex-col gap-3 md:hidden"
           >
             {navLinks.map((link) => (
               <Link

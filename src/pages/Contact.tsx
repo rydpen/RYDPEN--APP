@@ -87,15 +87,17 @@ const Contact = () => {
               <div>
                 <h3 className="text-xl font-bold text-foreground mb-4">Book a Demo</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-                  See Rydpen in action. We'll walk you through how AI grading works for your
-                  specific curriculum and classroom size. Schedule a 30-minute call with our team.
+                  See Rydpen in action. Schedule a 30-minute call with our team.
                 </p>
-                <a
-                  href="#"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg cta-outline text-sm font-semibold hover:bg-white/20 transition-all"
-                >
-                  Schedule a Call →
-                </a>
+                <div className="rounded-xl overflow-hidden border border-white/10">
+                  <iframe
+                    src="https://cal.com/rydpen/30min?theme=dark"
+                    title="Book a Demo"
+                    className="w-full border-0"
+                    style={{ height: "500px" }}
+                    loading="lazy"
+                  />
+                </div>
               </div>
 
               <div className="space-y-4">
