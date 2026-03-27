@@ -14,6 +14,110 @@ export type Database = {
   }
   public: {
     Tables: {
+      assignments: {
+        Row: {
+          created_at: string
+          grade_level: string | null
+          id: string
+          image_urls: string[] | null
+          input_type: string
+          status: string
+          student_name: string | null
+          subject: string | null
+          text_content: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          grade_level?: string | null
+          id?: string
+          image_urls?: string[] | null
+          input_type?: string
+          status?: string
+          student_name?: string | null
+          subject?: string | null
+          text_content?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          grade_level?: string | null
+          id?: string
+          image_urls?: string[] | null
+          input_type?: string
+          status?: string
+          student_name?: string | null
+          subject?: string | null
+          text_content?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      grading_results: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          detailed_feedback: string | null
+          grade: string | null
+          id: string
+          max_score: number | null
+          overall_score: number | null
+          raw_response: Json | null
+          strengths: string[] | null
+          study_recommendations: string[] | null
+          suggestions: string[] | null
+          summary: string | null
+          user_id: string
+          weaknesses: string[] | null
+        }
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          detailed_feedback?: string | null
+          grade?: string | null
+          id?: string
+          max_score?: number | null
+          overall_score?: number | null
+          raw_response?: Json | null
+          strengths?: string[] | null
+          study_recommendations?: string[] | null
+          suggestions?: string[] | null
+          summary?: string | null
+          user_id: string
+          weaknesses?: string[] | null
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          detailed_feedback?: string | null
+          grade?: string | null
+          id?: string
+          max_score?: number | null
+          overall_score?: number | null
+          raw_response?: Json | null
+          strengths?: string[] | null
+          study_recommendations?: string[] | null
+          suggestions?: string[] | null
+          summary?: string | null
+          user_id?: string
+          weaknesses?: string[] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grading_results_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null

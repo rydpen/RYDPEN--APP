@@ -1,0 +1,229 @@
+import { useState, useRef } from "react";
+import { Upload, FileText, X, Loader2, Plus } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+
+interface Props {
+  onGradingComplete: () => void;
+}
+
+const GradeSubmission = ({ onGradingComplete }: Props) => {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [images, setImages] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [form, setForm] = useState({
+    title: "",
+    subject: "",
+    grade_level: "",
+    student_name: "",
+    text_content: "",
+  });
+
+  const handleImageAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    const newImages = [...images, ...files].slice(0, 5);
+    setImages(newImages);
+    setPreviews(newImages.map((f) => URL.createObjectURL(f)));
+  };
+
+  const removeImage = (idx: number) => {
+    const newImages = images.filter((_, i) => i !== idx);
+    setImages(newImages);
+    setPreviews(newImages.map((f) => URL.createObjectURL(f)));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    if (!form.text_content && images.length === 0) {
+      toast({ title: "Please add content", description: "Enter text or upload images to grade.", variant: "destructive" });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      // Upload images
+      const imageUrls: string[] = [];
+      for (const file of images) {
+        const ext = file.name.split(".").pop();
+        const path = `${user.id}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+        const { error: uploadError } = await supabase.storage
+          .from("assignments")
+          .upload(path, file);
+        if (uploadError) throw uploadError;
+        imageUrls.push(path);
+      }
+
+      // Determine input type
+      const hasText = !!form.text_content.trim();
+      const hasImages = imageUrls.length > 0;
+      const input_type = hasText && hasImages ? "both" : hasImages ? "image" : "text";
+
+      // Create assignment
+      const { data: assignment, error: insertError } = await supabase
+        .from("assignments")
+        .insert({
+          user_id: user.id,
+          title: form.title,
+          subject: form.subject || null,
+          grade_level: form.grade_level || null,
+          student_name: form.student_name || null,
+          text_content: form.text_content || null,
+          image_urls: imageUrls.length > 0 ? imageUrls : null,
+          input_type,
+        })
+        .select()
+        .single();
+
+      if (insertError) throw insertError;
+
+      // Call grading function
+      const { data, error } = await supabase.functions.invoke("grade-assignment", {
+        body: { assignmentId: assignment.id },
+      });
+
+      if (error) throw error;
+
+      toast({ title: "Grading complete!", description: `Score: ${data.result.overall_score}/100 (${data.result.grade})` });
+
+      // Reset form
+      setForm({ title: "", subject: "", grade_level: "", student_name: "", text_content: "" });
+      setImages([]);
+      setPreviews([]);
+      onGradingComplete();
+    } catch (err: any) {
+      console.error("Grading error:", err);
+      toast({ title: "Grading failed", description: err.message || "Something went wrong", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="glass-card rounded-2xl p-6 space-y-5">
+      <h3 className="text-lg font-bold text-foreground">Submit Assignment for Grading</h3>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Assignment Title *</label>
+          <Input
+            required
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            placeholder="e.g. Math Quiz Chapter 5"
+            className="bg-white/5 border-white/10"
+          />
+        </div>
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Student Name</label>
+          <Input
+            value={form.student_name}
+            onChange={(e) => setForm({ ...form, student_name: e.target.value })}
+            placeholder="e.g. Jane Muthoni"
+            className="bg-white/5 border-white/10"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Subject</label>
+          <Input
+            value={form.subject}
+            onChange={(e) => setForm({ ...form, subject: e.target.value })}
+            placeholder="e.g. Mathematics, English"
+            className="bg-white/5 border-white/10"
+          />
+        </div>
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Grade Level</label>
+          <Input
+            value={form.grade_level}
+            onChange={(e) => setForm({ ...form, grade_level: e.target.value })}
+            placeholder="e.g. Grade 8, Form 2"
+            className="bg-white/5 border-white/10"
+          />
+        </div>
+      </div>
+
+      {/* Text input */}
+      <div>
+        <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+          Student's Answer (text)
+        </label>
+        <Textarea
+          value={form.text_content}
+          onChange={(e) => setForm({ ...form, text_content: e.target.value })}
+          placeholder="Paste or type the student's answer here..."
+          className="bg-white/5 border-white/10 min-h-[120px]"
+        />
+      </div>
+
+      {/* Image upload */}
+      <div>
+        <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+          Upload Photos of Work (max 5)
+        </label>
+        <div className="flex flex-wrap gap-3">
+          {previews.map((src, idx) => (
+            <div key={idx} className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10">
+              <img src={src} alt="" className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={() => removeImage(idx)}
+                className="absolute top-0.5 right-0.5 bg-black/70 rounded-full p-0.5"
+              >
+                <X size={12} className="text-white" />
+              </button>
+            </div>
+          ))}
+          {images.length < 5 && (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="w-20 h-20 rounded-lg border border-dashed border-white/20 flex flex-col items-center justify-center text-muted-foreground hover:border-white/40 transition-colors"
+            >
+              <Plus size={18} />
+              <span className="text-[10px] mt-1">Add</span>
+            </button>
+          )}
+        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={handleImageAdd}
+          className="hidden"
+        />
+      </div>
+
+      <Button
+        type="submit"
+        disabled={submitting}
+        className="w-full rounded-xl cta-solid font-semibold"
+      >
+        {submitting ? (
+          <>
+            <Loader2 size={16} className="animate-spin" />
+            AI is grading...
+          </>
+        ) : (
+          <>
+            <FileText size={16} />
+            Grade Assignment
+          </>
+        )}
+      </Button>
+    </form>
+  );
+};
+
+export default GradeSubmission;
