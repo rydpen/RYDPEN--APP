@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import ScrollReveal from "@/components/ScrollReveal";
+import GradeSubmission from "@/components/GradeSubmission";
+import GradingHistory from "@/components/GradingHistory";
 
 interface Profile {
   display_name: string | null;
@@ -22,6 +24,7 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [gradingRefresh, setGradingRefresh] = useState(0);
   const [form, setForm] = useState({ display_name: "", institution: "", role: "" });
 
   useEffect(() => {
@@ -197,6 +200,16 @@ const Dashboard = () => {
             )}
           </div>
         </ScrollReveal>
+
+        {/* Grading Section */}
+        <div className="mt-10 space-y-8">
+          <ScrollReveal>
+            <GradeSubmission onGradingComplete={() => setGradingRefresh((k) => k + 1)} />
+          </ScrollReveal>
+          <ScrollReveal>
+            <GradingHistory refreshKey={gradingRefresh} />
+          </ScrollReveal>
+        </div>
       </div>
     </div>
   );
