@@ -199,13 +199,16 @@ const Dashboard = () => {
           </div>
         </ScrollReveal>
 
-        {/* Grading Section */}
-        <div className="mt-10 space-y-8">
+        {/* Quick link to AI Grading */}
+        <div className="mt-10">
           <ScrollReveal>
-            <GradeSubmission onGradingComplete={() => setGradingRefresh((k) => k + 1)} />
-          </ScrollReveal>
-          <ScrollReveal>
-            <GradingHistory refreshKey={gradingRefresh} />
+            <Link to="/grade" className="glass-card rounded-2xl p-8 flex items-center justify-between hover:bg-accent/50 transition-colors block">
+              <div>
+                <h3 className="text-lg font-bold text-foreground">AI Grading</h3>
+                <p className="text-sm text-muted-foreground">Upload assignments and get instant AI-powered feedback</p>
+              </div>
+              <Button className="cta-solid rounded-xl font-semibold">Go to Grading →</Button>
+            </Link>
           </ScrollReveal>
         </div>
       </div>
