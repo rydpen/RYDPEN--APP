@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Camera, Zap, Target, BarChart3, Globe, School, Upload, Brain, MessageSquare, ArrowRight, CheckCircle2 } from "lucide-react";
-import heroClouds from "@/assets/hero-clouds.jpg";
+import heroClouds from "@/assets/hero-clouds.png";
 import AnimatedCounter from "@/components/AnimatedCounter";
 import ScrollReveal from "@/components/ScrollReveal";
 import { motion } from "framer-motion";
