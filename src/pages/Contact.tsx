@@ -91,7 +91,7 @@ const Contact = () => {
                 </p>
                 <div className="rounded-xl overflow-hidden border border-white/10">
                   <iframe
-                    src="https://cal.com/rydpen/30min?theme=dark"
+                    src="https://cal.com/ceo-rydpen?theme=dark"
                     title="Book a Demo"
                     className="w-full border-0"
                     style={{ height: "500px" }}
