@@ -100,29 +100,29 @@
 @layer utilities {
   .text-gradient {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, hsl(0, 0%, 100%), hsl(215, 20%, 75%));
+    background-image: linear-gradient(135deg, hsl(var(--foreground)), hsl(var(--muted-foreground)));
   }
 
   .glass {
-    background: rgba(11, 20, 30, 0.8);
+    background: hsl(var(--card) / 0.8);
     backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid hsl(var(--border));
   }
 
   .glass-card {
-    background: rgba(255, 255, 255, 0.03);
+    background: hsl(var(--card) / 0.5);
     backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid hsl(var(--border));
   }
 
   .cta-solid {
-    background: hsl(221, 39%, 11%);
-    color: white;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
   }
 
   .cta-outline {
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: white;
+    background: hsl(var(--accent));
+    border: 1px solid hsl(var(--border));
+    color: hsl(var(--foreground));
   }
 }
