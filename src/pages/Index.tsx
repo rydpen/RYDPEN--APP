@@ -44,7 +44,7 @@ const Index = () => {
           width={1920}
           height={1080}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/50 to-background" />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/60 to-background" />
 
         <div className="relative z-10 container mx-auto px-6 pt-32 pb-20 text-center">
           <motion.div
@@ -57,12 +57,12 @@ const Index = () => {
               AI-Powered Education Platform
             </div>
 
-            <h1 className="text-4xl sm:text-5xl md:text-7xl font-extrabold text-foreground leading-[1.1] max-w-4xl mx-auto mb-6">
+            <h1 className="text-4xl sm:text-5xl md:text-7xl font-extrabold text-foreground leading-[1.1] max-w-4xl mx-auto mb-6 drop-shadow-lg">
               Grade Smarter.{" "}
               <span className="text-gradient">Teach Better.</span>
             </h1>
 
-            <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed">
+            <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed drop-shadow-md">
               AI-powered grading and instant, detailed feedback for every student.
               Built for educators who refuse to let overcrowded classrooms limit learning.
             </p>
