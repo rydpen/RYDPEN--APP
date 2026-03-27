@@ -20,7 +20,7 @@ const Auth = () => {
   const [fullName, setFullName] = useState("");
 
   if (loading) return null;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to="/dashboard" replace />;
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
