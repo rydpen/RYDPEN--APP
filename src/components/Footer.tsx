@@ -16,18 +16,18 @@ const Footer = () => {
           <div>
             <h4 className="text-sm font-semibold text-foreground mb-4 uppercase tracking-wider">Navigation</h4>
             <div className="flex flex-col gap-3">
-              <Link to="/" className="text-sm text-muted-foreground hover:text-primary transition-colors">Home</Link>
-              <Link to="/pricing" className="text-sm text-muted-foreground hover:text-primary transition-colors">Pricing</Link>
-              <Link to="/contact" className="text-sm text-muted-foreground hover:text-primary transition-colors">Contact</Link>
+              <Link to="/" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Home</Link>
+              <Link to="/pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Pricing</Link>
+              <Link to="/contact" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Contact</Link>
             </div>
           </div>
 
           <div>
             <h4 className="text-sm font-semibold text-foreground mb-4 uppercase tracking-wider">Connect</h4>
             <div className="flex flex-col gap-3">
-              <a href="#" className="text-sm text-muted-foreground hover:text-primary transition-colors">Twitter / X</a>
-              <a href="#" className="text-sm text-muted-foreground hover:text-primary transition-colors">LinkedIn</a>
-              <a href="#" className="text-sm text-muted-foreground hover:text-primary transition-colors">Instagram</a>
+              <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Twitter / X</a>
+              <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">LinkedIn</a>
+              <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Instagram</a>
             </div>
           </div>
         </div>

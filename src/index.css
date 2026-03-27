@@ -15,8 +15,8 @@
     --popover: 213 40% 10%;
     --popover-foreground: 0 0% 100%;
 
-    --primary: 160 60% 45%;
-    --primary-foreground: 213 45% 8%;
+    --primary: 221 39% 11%;
+    --primary-foreground: 0 0% 100%;
 
     --secondary: 215 20% 65%;
     --secondary-foreground: 0 0% 100%;
@@ -24,7 +24,7 @@
     --muted: 213 30% 15%;
     --muted-foreground: 215 20% 65%;
 
-    --accent: 270 40% 50%;
+    --accent: 213 30% 18%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84.2% 60.2%;
@@ -32,18 +32,18 @@
 
     --border: 215 20% 20%;
     --input: 215 20% 20%;
-    --ring: 160 60% 45%;
+    --ring: 215 20% 65%;
 
     --radius: 0.75rem;
 
     --sidebar-background: 213 40% 6%;
     --sidebar-foreground: 0 0% 100%;
-    --sidebar-primary: 160 60% 45%;
-    --sidebar-primary-foreground: 213 45% 8%;
+    --sidebar-primary: 221 39% 11%;
+    --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 213 30% 15%;
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-border: 215 20% 20%;
-    --sidebar-ring: 160 60% 45%;
+    --sidebar-ring: 215 20% 65%;
   }
 }
 
@@ -61,13 +61,13 @@
 @layer utilities {
   .text-gradient {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, hsl(160, 60%, 45%), hsl(160, 80%, 65%));
+    background-image: linear-gradient(135deg, hsl(0, 0%, 100%), hsl(215, 20%, 75%));
   }
 
   .glass {
-    background: rgba(11, 20, 30, 0.75);
+    background: rgba(11, 20, 30, 0.8);
     backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   .glass-card {
@@ -76,7 +76,14 @@
     border: 1px solid rgba(255, 255, 255, 0.06);
   }
 
-  .glow-green {
-    box-shadow: 0 0 40px -10px hsl(160, 60%, 45%, 0.3);
+  .cta-solid {
+    background: hsl(221, 39%, 11%);
+    color: white;
+  }
+
+  .cta-outline {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: white;
   }
 }

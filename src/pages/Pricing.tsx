@@ -68,7 +68,7 @@ const Pricing = () => {
       <div className="container mx-auto px-6">
         <ScrollReveal>
           <div className="text-center mb-16">
-            <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-3">Pricing</p>
+            <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">Pricing</p>
             <h1 className="text-4xl md:text-5xl font-extrabold text-foreground mb-4">
               Simple, transparent pricing
             </h1>
@@ -85,12 +85,12 @@ const Pricing = () => {
               <div
                 className={`rounded-2xl p-8 h-full flex flex-col transition-all duration-300 hover:-translate-y-1 ${
                   plan.highlighted
-                    ? "border-2 border-primary bg-primary/5 glow-green"
+                    ? "border-2 border-white/20 bg-white/[0.06]"
                     : "glass-card"
                 }`}
               >
                 {plan.highlighted && (
-                  <span className="text-xs font-bold text-primary uppercase tracking-wider mb-4">Most Popular</span>
+                  <span className="text-xs font-bold text-foreground uppercase tracking-wider mb-4">Most Popular</span>
                 )}
                 <h3 className="text-xl font-bold text-foreground">{plan.name}</h3>
                 <div className="mt-4 mb-2">
@@ -102,7 +102,7 @@ const Pricing = () => {
                 <div className="space-y-3 flex-1 mb-8">
                   {plan.features.map((f) => (
                     <div key={f} className="flex items-center gap-2.5">
-                      <Check size={16} className="text-primary shrink-0" />
+                      <Check size={16} className="text-foreground shrink-0" />
                       <span className="text-sm text-muted-foreground">{f}</span>
                     </div>
                   ))}
@@ -112,8 +112,8 @@ const Pricing = () => {
                   to="/contact"
                   className={`w-full text-center py-3 rounded-xl font-semibold text-sm transition-all inline-flex items-center justify-center gap-2 ${
                     plan.highlighted
-                      ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                      : "border border-foreground/10 text-foreground hover:bg-foreground/5"
+                      ? "cta-solid hover:opacity-90"
+                      : "cta-outline hover:bg-white/20"
                   }`}
                 >
                   {plan.cta} <ArrowRight size={14} />
@@ -127,7 +127,7 @@ const Pricing = () => {
         <ScrollReveal>
           <div className="max-w-2xl mx-auto">
             <div className="text-center mb-10">
-              <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-3">FAQ</p>
+              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">FAQ</p>
               <h2 className="text-3xl font-extrabold text-foreground">Frequently asked questions</h2>
             </div>
 
