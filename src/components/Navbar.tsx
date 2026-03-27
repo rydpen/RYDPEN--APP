@@ -39,16 +39,13 @@ const Navbar = () => {
           ))}
           {user ? (
             <div className="flex items-center gap-3">
-              <Link
-                to="/dashboard"
-                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
+              <Link to="/grade" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
+                AI Grading
+              </Link>
+              <Link to="/dashboard" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
                 Dashboard
               </Link>
-              <Link
-                to="/analytics"
-                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
+              <Link to="/analytics" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
                 Analytics
               </Link>
               <button
