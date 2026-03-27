@@ -36,13 +36,21 @@ const Navbar = () => {
             </Link>
           ))}
           {user ? (
-            <button
-              onClick={signOut}
-              className="flex items-center gap-2 px-4 py-1.5 text-xs font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
-            >
-              <LogOut size={14} />
-              Sign Out
-            </button>
+            <div className="flex items-center gap-3">
+              <Link
+                to="/dashboard"
+                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Dashboard
+              </Link>
+              <button
+                onClick={signOut}
+                className="flex items-center gap-2 px-4 py-1.5 text-xs font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
+              >
+                <LogOut size={14} />
+                Sign Out
+              </button>
+            </div>
           ) : (
             <Link
               to="/auth"
