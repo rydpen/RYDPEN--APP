@@ -43,6 +43,12 @@ const Navbar = () => {
               >
                 Dashboard
               </Link>
+              <Link
+                to="/analytics"
+                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Analytics
+              </Link>
               <button
                 onClick={signOut}
                 className="flex items-center gap-2 px-4 py-1.5 text-xs font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
@@ -94,12 +100,29 @@ const Navbar = () => {
               </Link>
             ))}
             {user ? (
-              <button
-                onClick={() => { signOut(); setMobileOpen(false); }}
-                className="px-5 py-2 text-sm font-semibold rounded-lg cta-solid text-center flex items-center justify-center gap-2"
-              >
-                <LogOut size={14} /> Sign Out
-              </button>
+              <>
+                <Link
+                  to="/dashboard"
+                  onClick={() => setMobileOpen(false)}
+                  className={`text-sm font-medium transition-colors ${location.pathname === "/dashboard" ? "text-foreground" : "text-muted-foreground"}`}
+                >
+                  Dashboard
+                </Link>
+                <Link
+                  to="/analytics"
+                  onClick={() => setMobileOpen(false)}
+                  className={`text-sm font-medium transition-colors ${location.pathname === "/analytics" ? "text-foreground" : "text-muted-foreground"}`}
+                >
+                  Analytics
+                </Link>
+                <button
+                  onClick={() => { signOut(); setMobileOpen(false); }}
+                  className="px-5 py-2 text-sm font-semibold rounded-lg cta-solid text-center flex items-center justify-center gap-2"
+                >
+                  <LogOut size={14} /> Sign Out
+                </button>
+              </>
+            
             ) : (
               <Link
                 to="/auth"
