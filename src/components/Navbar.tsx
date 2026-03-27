@@ -43,6 +43,12 @@ const Navbar = () => {
               >
                 Dashboard
               </Link>
+              <Link
+                to="/analytics"
+                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Analytics
+              </Link>
               <button
                 onClick={signOut}
                 className="flex items-center gap-2 px-4 py-1.5 text-xs font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
