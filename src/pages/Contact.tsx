@@ -28,7 +28,7 @@ const Contact = () => {
       <div className="container mx-auto px-6">
         <ScrollReveal>
           <div className="text-center mb-16">
-            <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-3">Contact</p>
+            <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">Contact</p>
             <h1 className="text-4xl md:text-5xl font-extrabold text-foreground mb-4">
               Let's talk
             </h1>
@@ -75,7 +75,7 @@ const Contact = () => {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/90 glow-green"
+                className="w-full rounded-xl cta-solid font-semibold hover:opacity-90"
               >
                 {loading ? "Sending..." : "Send Message"} <Send size={16} />
               </Button>
@@ -92,7 +92,7 @@ const Contact = () => {
                 </p>
                 <a
                   href="#"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-foreground/10 text-foreground text-sm font-semibold hover:bg-foreground/5 transition-all"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg cta-outline text-sm font-semibold hover:bg-white/20 transition-all"
                 >
                   Schedule a Call →
                 </a>
@@ -100,14 +100,14 @@ const Contact = () => {
 
               <div className="space-y-4">
                 <div className="flex items-start gap-3">
-                  <Mail size={18} className="text-primary shrink-0 mt-0.5" />
+                  <Mail size={18} className="text-foreground shrink-0 mt-0.5" />
                   <div>
                     <p className="text-sm font-medium text-foreground">Email</p>
                     <p className="text-sm text-muted-foreground">hello@rydpen.com</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <MapPin size={18} className="text-primary shrink-0 mt-0.5" />
+                  <MapPin size={18} className="text-foreground shrink-0 mt-0.5" />
                   <div>
                     <p className="text-sm font-medium text-foreground">Location</p>
                     <p className="text-sm text-muted-foreground">Nairobi, Kenya — Serving educators worldwide</p>

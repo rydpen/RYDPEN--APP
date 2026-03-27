@@ -36,7 +36,7 @@ const Index = () => {
   return (
     <div className="min-h-screen">
       {/* Hero */}
-      <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
+      <section className="relative min-h-screen flex items-center overflow-hidden">
         <img
           src={heroClouds}
           alt=""
@@ -44,96 +44,48 @@ const Index = () => {
           width={1920}
           height={1080}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/60 to-background" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0B141E]/30 via-[#0B141E]/50 to-[#0B141E]" />
 
-        <div className="relative z-10 container mx-auto px-6 pt-32 pb-20 text-center">
+        <div className="relative z-10 container mx-auto px-6 pt-32 pb-20">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8 }}
+            className="max-w-3xl"
           >
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass text-xs font-medium text-muted-foreground mb-8">
-              <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-              AI-Powered Education Platform
-            </div>
-
-            <h1 className="text-4xl sm:text-5xl md:text-7xl font-extrabold text-foreground leading-[1.1] max-w-4xl mx-auto mb-6 drop-shadow-lg">
-              Grade Smarter.{" "}
-              <span className="text-gradient">Teach Better.</span>
+            <h1
+              className="text-5xl sm:text-6xl md:text-7xl font-extrabold text-foreground leading-[1.08] mb-6 drop-shadow-lg"
+            >
+              AI-Powered Grading.{" "}
+              <br className="hidden sm:block" />
+              Instant Feedback.
             </h1>
 
-            <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed drop-shadow-md">
-              AI-powered grading and instant, detailed feedback for every student.
-              Built for educators who refuse to let overcrowded classrooms limit learning.
+            <p className="text-lg md:text-xl text-secondary max-w-xl mb-10 leading-relaxed drop-shadow-md">
+              We apply intelligent grading to your classroom workflow, transforming
+              stacks of assignments into instant, detailed feedback for every student.
             </p>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               <Link
                 to="/contact"
-                className="px-8 py-3.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-all glow-green inline-flex items-center gap-2"
+                className="px-7 py-3.5 rounded-lg cta-solid font-semibold text-sm hover:opacity-90 transition-all inline-flex items-center gap-2"
               >
-                Get Started Free <ArrowRight size={16} />
+                Get Started
               </Link>
               <Link
-                to="/contact"
-                className="px-8 py-3.5 rounded-xl border border-foreground/10 text-foreground font-semibold text-sm hover:bg-foreground/5 transition-all"
+                to="/pricing"
+                className="px-7 py-3.5 rounded-lg cta-outline font-semibold text-sm hover:bg-white/20 transition-all inline-flex items-center gap-2"
               >
-                Book a Demo
+                Learn More
               </Link>
             </div>
           </motion.div>
+        </div>
 
-          {/* Floating grading mockup */}
-          <motion.div
-            initial={{ opacity: 0, y: 50 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-            className="mt-16 max-w-3xl mx-auto"
-          >
-            <div className="glass-card rounded-2xl p-6 md:p-8">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-3 h-3 rounded-full bg-destructive/60" />
-                <div className="w-3 h-3 rounded-full bg-yellow-500/60" />
-                <div className="w-3 h-3 rounded-full bg-primary/60" />
-                <span className="ml-4 text-xs text-muted-foreground font-mono">rydpen — Assignment Review</span>
-              </div>
-              <div className="grid md:grid-cols-2 gap-6">
-                <div className="space-y-3">
-                  <div className="h-3 bg-foreground/10 rounded w-full" />
-                  <div className="h-3 bg-foreground/10 rounded w-4/5" />
-                  <div className="h-3 bg-foreground/10 rounded w-3/4" />
-                  <div className="h-3 bg-foreground/10 rounded w-full" />
-                  <div className="h-3 bg-foreground/10 rounded w-2/3" />
-                  <div className="mt-4 p-3 rounded-lg border border-primary/30 bg-primary/5">
-                    <div className="flex items-center gap-2 text-primary text-xs font-medium mb-1">
-                      <CheckCircle2 size={14} /> AI Annotation
-                    </div>
-                    <div className="h-2 bg-primary/20 rounded w-full mt-1" />
-                    <div className="h-2 bg-primary/20 rounded w-3/4 mt-1" />
-                  </div>
-                </div>
-                <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-primary/10 border border-primary/20">
-                    <p className="text-primary text-sm font-semibold mb-1">Score: 85/100</p>
-                    <div className="w-full bg-foreground/10 rounded-full h-2">
-                      <div className="bg-primary h-2 rounded-full" style={{ width: "85%" }} />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <p className="text-xs font-medium text-foreground">Feedback Summary</p>
-                    <div className="h-2 bg-foreground/10 rounded w-full" />
-                    <div className="h-2 bg-foreground/10 rounded w-5/6" />
-                    <div className="h-2 bg-foreground/10 rounded w-4/5" />
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="px-2 py-1 text-[10px] font-medium rounded-md bg-primary/10 text-primary">Grammar ✓</span>
-                    <span className="px-2 py-1 text-[10px] font-medium rounded-md bg-accent/10 text-accent">Content ✓</span>
-                    <span className="px-2 py-1 text-[10px] font-medium rounded-md bg-foreground/10 text-muted-foreground">Structure ✓</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </motion.div>
+        {/* Bottom tagline like Torō */}
+        <div className="absolute bottom-8 right-8 z-10 hidden md:block">
+          <p className="text-sm text-white/60">Smart grading feels effortless, not heavy.</p>
         </div>
       </section>
 
@@ -158,7 +110,7 @@ const Index = () => {
         <div className="container mx-auto px-6">
           <ScrollReveal>
             <div className="text-center mb-16">
-              <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-3">Features</p>
+              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">Features</p>
               <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
                 Everything you need to grade smarter
               </h2>
@@ -168,9 +120,9 @@ const Index = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {features.map((f, i) => (
               <ScrollReveal key={f.title} delay={i * 0.1}>
-                <div className="glass-card rounded-2xl p-6 h-full group hover:border-primary/20 transition-all duration-300 hover:-translate-y-1">
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-4 group-hover:bg-primary/20 transition-colors">
-                    <f.icon size={22} className="text-primary" />
+                <div className="glass-card rounded-2xl p-6 h-full group hover:border-white/10 transition-all duration-300 hover:-translate-y-1">
+                  <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mb-4 group-hover:bg-white/10 transition-colors">
+                    <f.icon size={22} className="text-foreground" />
                   </div>
                   <h3 className="text-lg font-semibold text-foreground mb-2">{f.title}</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
@@ -186,7 +138,7 @@ const Index = () => {
         <div className="container mx-auto px-6">
           <ScrollReveal>
             <div className="text-center mb-16">
-              <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-3">How It Works</p>
+              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">How It Works</p>
               <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
                 Three steps to better grading
               </h2>
@@ -197,10 +149,10 @@ const Index = () => {
             {steps.map((s, i) => (
               <ScrollReveal key={s.title} delay={i * 0.15}>
                 <div className="text-center group">
-                  <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-5 group-hover:bg-primary/20 transition-colors">
-                    <s.icon size={28} className="text-primary" />
+                  <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mx-auto mb-5 group-hover:bg-white/10 transition-colors">
+                    <s.icon size={28} className="text-foreground" />
                   </div>
-                  <span className="text-xs font-bold text-primary/60 tracking-widest">{s.step}</span>
+                  <span className="text-xs font-bold text-muted-foreground tracking-widest">{s.step}</span>
                   <h3 className="text-xl font-bold text-foreground mt-1 mb-2">{s.title}</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">{s.desc}</p>
                 </div>
@@ -215,7 +167,7 @@ const Index = () => {
         <div className="container mx-auto px-6">
           <div className="grid md:grid-cols-2 gap-16 items-center">
             <ScrollReveal direction="left">
-              <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-3">The Problem</p>
+              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">The Problem</p>
               <h2 className="text-3xl md:text-4xl font-extrabold text-foreground mb-6">
                 Education needs a revolution
               </h2>
@@ -226,7 +178,7 @@ const Index = () => {
                   { stat: "70%", text: "Of teacher time spent on repetitive grading tasks" },
                 ].map((item) => (
                   <div key={item.stat} className="flex gap-4 items-start">
-                    <span className="text-2xl font-extrabold text-primary shrink-0 w-24">{item.stat}</span>
+                    <span className="text-2xl font-extrabold text-foreground shrink-0 w-24">{item.stat}</span>
                     <p className="text-muted-foreground text-sm leading-relaxed pt-1">{item.text}</p>
                   </div>
                 ))}
@@ -235,7 +187,7 @@ const Index = () => {
 
             <ScrollReveal direction="right">
               <div className="glass-card rounded-2xl p-8">
-                <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-3">The Solution</p>
+                <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">The Solution</p>
                 <h3 className="text-2xl font-bold text-foreground mb-4">Rydpen changes everything</h3>
                 <div className="space-y-4">
                   {[
@@ -246,7 +198,7 @@ const Index = () => {
                     "Frees teachers to mentor, coach, and inspire",
                   ].map((item) => (
                     <div key={item} className="flex items-start gap-3">
-                      <CheckCircle2 size={18} className="text-primary shrink-0 mt-0.5" />
+                      <CheckCircle2 size={18} className="text-foreground shrink-0 mt-0.5" />
                       <p className="text-sm text-muted-foreground">{item}</p>
                     </div>
                   ))}
@@ -262,7 +214,7 @@ const Index = () => {
         <div className="container mx-auto px-6">
           <ScrollReveal>
             <div className="text-center mb-16">
-              <p className="text-primary text-sm font-semibold uppercase tracking-wider mb-3">Testimonials</p>
+              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">Testimonials</p>
               <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
                 Loved by educators
               </h2>
@@ -290,7 +242,7 @@ const Index = () => {
         <div className="container mx-auto px-6">
           <ScrollReveal>
             <div className="glass-card rounded-3xl p-10 md:p-16 text-center relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-accent/5" />
+              <div className="absolute inset-0 bg-gradient-to-br from-white/[0.03] to-transparent" />
               <div className="relative z-10">
                 <h2 className="text-3xl md:text-5xl font-extrabold text-foreground mb-4">
                   Join the future of education
@@ -301,13 +253,13 @@ const Index = () => {
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                   <Link
                     to="/contact"
-                    className="px-8 py-3.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-all glow-green inline-flex items-center gap-2"
+                    className="px-8 py-3.5 rounded-lg cta-solid font-semibold text-sm hover:opacity-90 transition-all inline-flex items-center gap-2"
                   >
                     Get Started Free <ArrowRight size={16} />
                   </Link>
                   <Link
                     to="/contact"
-                    className="px-8 py-3.5 rounded-xl border border-foreground/10 text-foreground font-semibold text-sm hover:bg-foreground/5 transition-all"
+                    className="px-8 py-3.5 rounded-lg cta-outline font-semibold text-sm hover:bg-white/20 transition-all"
                   >
                     Book a Demo
                   </Link>

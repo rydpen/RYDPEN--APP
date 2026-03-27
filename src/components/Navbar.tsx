@@ -26,8 +26,8 @@ const Navbar = () => {
             <Link
               key={link.path}
               to={link.path}
-              className={`text-sm font-medium transition-colors hover:text-primary ${
-                location.pathname === link.path ? "text-primary" : "text-muted-foreground"
+              className={`text-sm font-medium transition-colors hover:text-foreground ${
+                location.pathname === link.path ? "text-foreground" : "text-muted-foreground"
               }`}
             >
               {link.label}
@@ -35,9 +35,9 @@ const Navbar = () => {
           ))}
           <Link
             to="/contact"
-            className="px-5 py-2 text-sm font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+            className="px-5 py-2 text-sm font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
           >
-            Book a Demo
+            Contact
           </Link>
         </div>
 
@@ -67,7 +67,7 @@ const Navbar = () => {
                 to={link.path}
                 onClick={() => setMobileOpen(false)}
                 className={`text-sm font-medium transition-colors ${
-                  location.pathname === link.path ? "text-primary" : "text-muted-foreground"
+                  location.pathname === link.path ? "text-foreground" : "text-muted-foreground"
                 }`}
               >
                 {link.label}
@@ -76,9 +76,9 @@ const Navbar = () => {
             <Link
               to="/contact"
               onClick={() => setMobileOpen(false)}
-              className="px-5 py-2 text-sm font-semibold rounded-lg bg-primary text-primary-foreground text-center"
+              className="px-5 py-2 text-sm font-semibold rounded-lg cta-solid text-center"
             >
-              Book a Demo
+              Contact
             </Link>
           </motion.div>
         )}
