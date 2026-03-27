@@ -100,6 +100,9 @@ const Navbar = () => {
             ))}
             {user ? (
               <>
+                <Link to="/grade" onClick={() => setMobileOpen(false)} className={`text-sm font-medium transition-colors ${location.pathname === "/grade" ? "text-foreground" : "text-muted-foreground"}`}>
+                  AI Grading
+                </Link>
                 <Link
                   to="/dashboard"
                   onClick={() => setMobileOpen(false)}
