@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { Menu, X, LogOut } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "@/contexts/AuthContext";
 
 const navLinks = [
   { label: "Home", path: "/" },
@@ -12,6 +13,7 @@ const navLinks = [
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const { user, signOut } = useAuth();
 
   return (
     <nav className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-3xl">
@@ -33,12 +35,22 @@ const Navbar = () => {
               {link.label}
             </Link>
           ))}
-          <Link
-            to="/contact"
-            className="px-4 py-1.5 text-xs font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
-          >
-            Contact
-          </Link>
+          {user ? (
+            <button
+              onClick={signOut}
+              className="flex items-center gap-2 px-4 py-1.5 text-xs font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
+            >
+              <LogOut size={14} />
+              Sign Out
+            </button>
+          ) : (
+            <Link
+              to="/auth"
+              className="px-4 py-1.5 text-xs font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
+            >
+              Sign In
+            </Link>
+          )}
         </div>
 
         {/* Mobile toggle */}
@@ -73,13 +85,22 @@ const Navbar = () => {
                 {link.label}
               </Link>
             ))}
-            <Link
-              to="/contact"
-              onClick={() => setMobileOpen(false)}
-              className="px-5 py-2 text-sm font-semibold rounded-lg cta-solid text-center"
-            >
-              Contact
-            </Link>
+            {user ? (
+              <button
+                onClick={() => { signOut(); setMobileOpen(false); }}
+                className="px-5 py-2 text-sm font-semibold rounded-lg cta-solid text-center flex items-center justify-center gap-2"
+              >
+                <LogOut size={14} /> Sign Out
+              </button>
+            ) : (
+              <Link
+                to="/auth"
+                onClick={() => setMobileOpen(false)}
+                className="px-5 py-2 text-sm font-semibold rounded-lg cta-solid text-center"
+              >
+                Sign In
+              </Link>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
