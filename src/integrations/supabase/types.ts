@@ -39,7 +39,7 @@ export type Database = {
           student_name?: string | null
           subject?: string | null
           text_content?: string | null
-          title: string
+          title?: string
           updated_at?: string
           user_id: string
         }
