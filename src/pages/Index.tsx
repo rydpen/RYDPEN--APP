@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { Camera, Zap, Target, BarChart3, Globe, School, Upload, Brain, MessageSquare, ArrowRight, CheckCircle2 } from "lucide-react";
 import heroClouds from "@/assets/hero-clouds.png";
@@ -5,7 +6,7 @@ import AnimatedCounter from "@/components/AnimatedCounter";
 import ScrollReveal from "@/components/ScrollReveal";
 import HeroDemo from "@/components/HeroDemo";
 import RotatingWords from "@/components/RotatingWords";
-import { motion } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 
 const features = [
   { icon: Camera, title: "Computer Vision Grading", desc: "Snap, upload, get results. Our AI reads handwriting and printed text with precision." },
