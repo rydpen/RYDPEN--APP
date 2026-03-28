@@ -48,6 +48,9 @@ const Navbar = () => {
               <Link to="/analytics" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
                 Analytics
               </Link>
+              <Link to="/settings" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
+                Settings
+              </Link>
               <button
                 onClick={signOut}
                 className="flex items-center gap-2 px-4 py-1.5 text-xs font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
@@ -116,6 +119,13 @@ const Navbar = () => {
                   className={`text-sm font-medium transition-colors ${location.pathname === "/analytics" ? "text-foreground" : "text-muted-foreground"}`}
                 >
                   Analytics
+                </Link>
+                <Link
+                  to="/settings"
+                  onClick={() => setMobileOpen(false)}
+                  className={`text-sm font-medium transition-colors ${location.pathname === "/settings" ? "text-foreground" : "text-muted-foreground"}`}
+                >
+                  Settings
                 </Link>
                 <button
                   onClick={() => { signOut(); setMobileOpen(false); }}
