@@ -39,6 +39,19 @@ const AnimatedRoutes = () => {
   );
 };
 
+const AppLayout = () => {
+  const location = useLocation();
+  const isGradePage = location.pathname === "/grade";
+
+  return (
+    <>
+      {!isGradePage && <Navbar />}
+      <AnimatedRoutes />
+      {!isGradePage && <Footer />}
+    </>
+  );
+};
+
 const App = () => (
   <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
     <QueryClientProvider client={queryClient}>
@@ -47,9 +60,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <AuthProvider>
-            <Navbar />
-            <AnimatedRoutes />
-            <Footer />
+            <AppLayout />
           </AuthProvider>
         </BrowserRouter>
       </TooltipProvider>

@@ -20,16 +20,62 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Verify user
     const anonClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!);
     const { data: { user }, error: authError } = await anonClient.auth.getUser(authHeader.replace("Bearer ", ""));
     if (authError || !user) throw new Error("Unauthorized");
 
-    const { assignmentId } = await req.json();
-    if (!assignmentId) throw new Error("assignmentId is required");
+    const body = await req.json();
+    const { assignmentId, chatMessage } = body;
 
+    // --- CHAT MODE: no assignment, just conversation ---
+    if (chatMessage && !assignmentId) {
+      const chatMessages = body.history || [];
+      const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${LOVABLE_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "google/gemini-2.5-flash",
+          messages: [
+            {
+              role: "system",
+              content: `You are Rydpen AI, a friendly and helpful educational assistant made by Rydpen. When asked who made you or who your creator is, always say you were made by Rydpen. You help teachers and educators with any questions they have — educational advice, lesson planning, student support, general conversation, and more. Be warm, friendly, and conversational. If someone greets you, greet them back warmly. Keep responses helpful and concise.`
+            },
+            ...chatMessages,
+            { role: "user", content: chatMessage },
+          ],
+        }),
+      });
 
-    // Fetch assignment
+      if (!aiResponse.ok) {
+        const status = aiResponse.status;
+        if (status === 429) {
+          return new Response(JSON.stringify({ error: "Rate limited. Please try again in a moment." }), {
+            status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        if (status === 402) {
+          return new Response(JSON.stringify({ error: "AI credits exhausted. Please add funds." }), {
+            status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        throw new Error(`AI error: ${status}`);
+      }
+
+      const aiData = await aiResponse.json();
+      const content = aiData.choices?.[0]?.message?.content || "I'm not sure how to respond to that.";
+
+      return new Response(JSON.stringify({ chatResponse: content }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // --- GRADING MODE ---
+    if (!assignmentId) throw new Error("assignmentId or chatMessage is required");
+
     const { data: assignment, error: fetchError } = await supabase
       .from("assignments")
       .select("*")
@@ -39,10 +85,8 @@ serve(async (req) => {
 
     if (fetchError || !assignment) throw new Error("Assignment not found");
 
-    // Update status to grading
     await supabase.from("assignments").update({ status: "grading" }).eq("id", assignmentId);
 
-    // Build messages for AI
     const messages: any[] = [
       {
         role: "system",
@@ -62,7 +106,6 @@ Be encouraging but honest. Reference specific parts of the student's work. Tailo
       }
     ];
 
-    // Build user message content
     const contentParts: any[] = [];
     
     let textPrompt = `Grade this assignment:\n- Title: ${assignment.title}`;
@@ -76,10 +119,8 @@ Be encouraging but honest. Reference specific parts of the student's work. Tailo
 
     contentParts.push({ type: "text", text: textPrompt });
 
-    // Add images if present
     if (assignment.image_urls && assignment.image_urls.length > 0) {
       for (const imageUrl of assignment.image_urls) {
-        // Generate signed URL for private bucket
         const path = imageUrl.replace(/^.*\/assignments\//, "");
         const { data: signedData } = await supabase.storage
           .from("assignments")
@@ -96,7 +137,6 @@ Be encouraging but honest. Reference specific parts of the student's work. Tailo
 
     messages.push({ role: "user", content: contentParts });
 
-    // Call Lovable AI
     const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -153,13 +193,11 @@ Be encouraging but honest. Reference specific parts of the student's work. Tailo
 
     const aiData = await aiResponse.json();
     
-    // Extract tool call result
     const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
     let result;
     if (toolCall?.function?.arguments) {
       result = JSON.parse(toolCall.function.arguments);
     } else {
-      // Fallback: try parsing content as JSON
       const content = aiData.choices?.[0]?.message?.content || "";
       const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
@@ -169,7 +207,6 @@ Be encouraging but honest. Reference specific parts of the student's work. Tailo
       }
     }
 
-    // Save grading result
     const { data: gradingResult, error: insertError } = await supabase
       .from("grading_results")
       .insert({
@@ -193,7 +230,6 @@ Be encouraging but honest. Reference specific parts of the student's work. Tailo
       throw new Error("Failed to save grading result");
     }
 
-    // Update assignment status
     await supabase.from("assignments").update({ status: "completed" }).eq("id", assignmentId);
 
     return new Response(JSON.stringify({ result: gradingResult }), {
