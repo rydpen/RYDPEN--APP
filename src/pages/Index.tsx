@@ -36,16 +36,24 @@ const stats = [
 ];
 
 const Index = () => {
+  const heroRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
+
   return (
     <div className="min-h-screen">
       {/* Hero */}
-      <section className="relative min-h-screen flex items-center overflow-hidden">
-        <img
+      <section ref={heroRef} className="relative min-h-screen flex items-center overflow-hidden">
+        <motion.img
           src={heroClouds}
           alt=""
           className="absolute inset-0 w-full h-full object-cover"
           width={1920}
           height={1080}
+          style={{ y: bgY }}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B141E]/30 via-[#0B141E]/50 to-[#0B141E]" />
 
