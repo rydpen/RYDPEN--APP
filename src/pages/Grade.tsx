@@ -20,10 +20,16 @@ interface ChatMessage {
 }
 
 const SUGGESTIONS = [
-  "Grade a math test",
-  "Mark an English essay",
-  "Analyze handwriting",
-  "Help me plan a lesson",
+  "Grade assignments",
+  "Plan lessons",
+  "Build rubrics",
+  "Generate feedback",
+  "Explain concepts",
+  "Create activities",
+  "Analyse class performance",
+  "Answer curriculum questions",
+  "Suggest teaching strategies",
+  "Write assessments",
 ];
 
 const GradeContent = () => {
