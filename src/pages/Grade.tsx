@@ -1,38 +1,54 @@
-import { useState, useRef } from "react";
-import { Upload, FileText, X, Loader2, Plus, Camera, Copy, Check, Download, Share2 } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { useState, useRef, useEffect } from "react";
+import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import ScrollReveal from "@/components/ScrollReveal";
 import GradingResultCard from "@/components/GradingResultCard";
 import { exportAsPDF, exportAsPPTX, exportAsExcel, shareToWhatsApp } from "@/lib/exportUtils";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  images?: string[];
+  result?: any;
+  loading?: boolean;
+}
+
+const SUGGESTIONS = [
+  "Grade a math test",
+  "Mark an English essay",
+  "Analyze handwriting",
+  "Grade a science assignment",
+];
 
 const Grade = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
   const [images, setImages] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
-  const [result, setResult] = useState<any>(null);
-  const [copied, setCopied] = useState(false);
-  const [form, setForm] = useState({
-    title: "",
-    subject: "",
-    grade_level: "",
-    student_name: "",
-    text_content: "",
-  });
+  const [sending, setSending] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages]);
 
   const handleImageAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     const newImages = [...images, ...files].slice(0, 5);
     setImages(newImages);
     setPreviews(newImages.map((f) => URL.createObjectURL(f)));
+    e.target.value = "";
   };
 
   const removeImage = (idx: number) => {
@@ -41,29 +57,36 @@ const Grade = () => {
     setPreviews(newImages.map((f) => URL.createObjectURL(f)));
   };
 
-  const handlePaste = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      setForm((prev) => ({ ...prev, text_content: prev.text_content + text }));
-      toast({ title: "Pasted from clipboard!" });
-    } catch {
-      toast({ title: "Could not read clipboard", variant: "destructive" });
-    }
-  };
+  const handleSend = async () => {
+    if (!user || sending) return;
+    if (!input.trim() && images.length === 0) return;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    if (!form.text_content && images.length === 0) {
-      toast({ title: "Please add content", description: "Enter text or upload images to grade.", variant: "destructive" });
-      return;
-    }
+    const userMsg: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: input.trim(),
+      images: previews.length > 0 ? [...previews] : undefined,
+    };
 
-    setSubmitting(true);
-    setResult(null);
+    const loadingMsg: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      content: "",
+      loading: true,
+    };
+
+    setMessages((prev) => [...prev, userMsg, loadingMsg]);
+    const currentInput = input.trim();
+    const currentImages = [...images];
+    setInput("");
+    setImages([]);
+    setPreviews([]);
+    setSending(true);
+
     try {
+      // Upload images
       const imageUrls: string[] = [];
-      for (const file of images) {
+      for (const file of currentImages) {
         const ext = file.name.split(".").pop();
         const path = `${user.id}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
         const { error: uploadError } = await supabase.storage.from("assignments").upload(path, file);
@@ -71,19 +94,17 @@ const Grade = () => {
         imageUrls.push(path);
       }
 
-      const hasText = !!form.text_content.trim();
+      const hasText = !!currentInput;
       const hasImages = imageUrls.length > 0;
       const input_type = hasText && hasImages ? "both" : hasImages ? "image" : "text";
+      const title = currentInput.slice(0, 60) || currentImages[0]?.name || "Untitled Assignment";
 
       const { data: assignment, error: insertError } = await supabase
         .from("assignments")
         .insert({
           user_id: user.id,
-          title: form.title,
-          subject: form.subject || null,
-          grade_level: form.grade_level || null,
-          student_name: form.student_name || null,
-          text_content: form.text_content || null,
+          title,
+          text_content: currentInput || null,
           image_urls: imageUrls.length > 0 ? imageUrls : null,
           input_type,
         })
@@ -98,158 +119,203 @@ const Grade = () => {
 
       if (error) throw error;
 
-      setResult(data.result);
-      toast({ title: "Grading complete!", description: `Score: ${data.result.overall_score}/100 (${data.result.grade})` });
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === loadingMsg.id
+            ? { ...m, loading: false, content: data.result.summary, result: data.result }
+            : m
+        )
+      );
     } catch (err: any) {
       console.error("Grading error:", err);
-      toast({ title: "Grading failed", description: err.message || "Something went wrong", variant: "destructive" });
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === loadingMsg.id
+            ? { ...m, loading: false, content: err.message || "Something went wrong. Please try again." }
+            : m
+        )
+      );
+      toast({ title: "Grading failed", description: err.message, variant: "destructive" });
     } finally {
-      setSubmitting(false);
+      setSending(false);
     }
   };
 
-  const handleCopyResult = () => {
-    if (!result) return;
-    const text = `Grade: ${result.grade} (${result.overall_score}/100)\n\n${result.summary}\n\nStrengths:\n${result.strengths?.map((s: string) => `• ${s}`).join("\n")}\n\nAreas for Improvement:\n${result.weaknesses?.map((w: string) => `• ${w}`).join("\n")}\n\nDetailed Feedback:\n${result.detailed_feedback}\n\nSuggestions:\n${result.suggestions?.map((s: string) => `• ${s}`).join("\n")}\n\nStudy Recommendations:\n${result.study_recommendations?.map((r: string) => `• ${r}`).join("\n")}\n\n— Powered by Rydpen AI`;
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-    toast({ title: "Copied to clipboard!" });
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
   };
 
-  const handleNewGrading = () => {
-    setResult(null);
-    setForm({ title: "", subject: "", grade_level: "", student_name: "", text_content: "" });
-    setImages([]);
-    setPreviews([]);
+  const handleCopyResult = (msg: ChatMessage) => {
+    if (!msg.result) return;
+    const r = msg.result;
+    const text = `Grade: ${r.grade} (${r.overall_score}/100)\n\n${r.summary}\n\nStrengths:\n${r.strengths?.map((s: string) => `• ${s}`).join("\n")}\n\nAreas for Improvement:\n${r.weaknesses?.map((w: string) => `• ${w}`).join("\n")}\n\nDetailed Feedback:\n${r.detailed_feedback}\n\n— Powered by Rydpen AI`;
+    navigator.clipboard.writeText(text);
+    setCopiedId(msg.id);
+    setTimeout(() => setCopiedId(null), 2000);
   };
+
+  const formDataFor = (r: any) => ({ title: "", subject: "", grade_level: "", student_name: "" });
+
+  const isWelcome = messages.length === 0;
 
   return (
-    <div className="min-h-screen pt-28 pb-24">
-      <div className="container mx-auto px-6 max-w-3xl">
-        <ScrollReveal>
-          <div className="text-center mb-10">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Powered by Rydpen</p>
-            <h1 className="text-4xl md:text-5xl font-extrabold text-foreground">AI Grading</h1>
-            <p className="text-muted-foreground mt-3 text-sm max-w-lg mx-auto">
-              Upload photos, take pictures, or paste student work — get instant AI-powered grading with detailed feedback.
-            </p>
-          </div>
-        </ScrollReveal>
-
-        {!result ? (
-          <ScrollReveal>
-            <form onSubmit={handleSubmit} className="glass-card rounded-2xl p-6 space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Assignment Title *</label>
-                  <Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Math Quiz Chapter 5" className="bg-background/50 border-border" />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Student Name</label>
-                  <Input value={form.student_name} onChange={(e) => setForm({ ...form, student_name: e.target.value })} placeholder="e.g. Jane Muthoni" className="bg-background/50 border-border" />
-                </div>
+    <div className="min-h-screen flex flex-col pt-16">
+      {/* Chat area */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 pb-4">
+        <div className="max-w-2xl mx-auto">
+          {isWelcome ? (
+            <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
+              <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
+                <Sparkles className="w-8 h-8 text-primary" />
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Subject</label>
-                  <Input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="e.g. Mathematics, English" className="bg-background/50 border-border" />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Grade Level</label>
-                  <Input value={form.grade_level} onChange={(e) => setForm({ ...form, grade_level: e.target.value })} placeholder="e.g. Grade 8, Form 2" className="bg-background/50 border-border" />
-                </div>
+              <h1 className="text-3xl font-bold text-foreground mb-2">How can I help today?</h1>
+              <p className="text-muted-foreground text-sm mb-8 max-w-md">
+                Upload a test, take a photo, or paste student work — I'll grade it with detailed feedback.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => { setInput(s); inputRef.current?.focus(); }}
+                    className="px-4 py-2 rounded-full border border-border text-sm text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
+                  >
+                    {s}
+                  </button>
+                ))}
               </div>
-
-              {/* Text input with paste */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">Student's Answer (text)</label>
-                  <Button type="button" variant="ghost" size="sm" onClick={handlePaste} className="text-xs h-7 text-muted-foreground">
-                    <Copy size={12} className="mr-1" /> Paste from clipboard
-                  </Button>
-                </div>
-                <Textarea
-                  value={form.text_content}
-                  onChange={(e) => setForm({ ...form, text_content: e.target.value })}
-                  placeholder="Paste or type the student's answer here..."
-                  className="bg-background/50 border-border min-h-[120px]"
-                />
-              </div>
-
-              {/* Image upload + camera */}
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Upload or Capture Photos (max 5)</label>
-                <div className="flex flex-wrap gap-3">
-                  {previews.map((src, idx) => (
-                    <div key={idx} className="relative w-20 h-20 rounded-lg overflow-hidden border border-border">
-                      <img src={src} alt="" className="w-full h-full object-cover" />
-                      <button type="button" onClick={() => removeImage(idx)} className="absolute top-0.5 right-0.5 bg-black/70 rounded-full p-0.5">
-                        <X size={12} className="text-white" />
-                      </button>
+            </div>
+          ) : (
+            <div className="space-y-6 py-6">
+              {messages.map((msg) => (
+                <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                  {msg.role === "user" ? (
+                    <div className="max-w-[80%] space-y-2">
+                      {msg.images && msg.images.length > 0 && (
+                        <div className="flex flex-wrap gap-2 justify-end">
+                          {msg.images.map((src, i) => (
+                            <img key={i} src={src} alt="" className="w-20 h-20 rounded-lg object-cover border border-border" />
+                          ))}
+                        </div>
+                      )}
+                      {msg.content && (
+                        <div className="bg-primary text-primary-foreground rounded-2xl rounded-br-md px-4 py-2.5 text-sm">
+                          {msg.content}
+                        </div>
+                      )}
                     </div>
-                  ))}
-                  {images.length < 5 && (
-                    <>
-                      <button type="button" onClick={() => fileInputRef.current?.click()} className="w-20 h-20 rounded-lg border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground hover:border-foreground/40 transition-colors">
-                        <Upload size={16} />
-                        <span className="text-[10px] mt-1">Upload</span>
-                      </button>
-                      <button type="button" onClick={() => cameraInputRef.current?.click()} className="w-20 h-20 rounded-lg border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground hover:border-foreground/40 transition-colors">
-                        <Camera size={16} />
-                        <span className="text-[10px] mt-1">Camera</span>
-                      </button>
-                    </>
+                  ) : (
+                    <div className="max-w-[90%] space-y-4">
+                      {msg.loading ? (
+                        <div className="glass-card rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-2 text-sm text-muted-foreground">
+                          <Loader2 size={16} className="animate-spin" />
+                          Rydpen AI is grading...
+                        </div>
+                      ) : msg.result ? (
+                        <div className="space-y-3">
+                          <GradingResultCard
+                            result={msg.result}
+                            title=""
+                            studentName={msg.result.student_name}
+                            subject={msg.result.subject}
+                            gradeLevel={msg.result.grade_level}
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => handleCopyResult(msg)}>
+                              {copiedId === msg.id ? <Check size={12} /> : <Copy size={12} />}
+                              {copiedId === msg.id ? "Copied" : "Copy"}
+                            </Button>
+                            <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsPDF(msg.result, formDataFor(msg.result))}>
+                              <Download size={12} /> PDF
+                            </Button>
+                            <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsPPTX(msg.result, formDataFor(msg.result))}>
+                              <Download size={12} /> PPTX
+                            </Button>
+                            <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsExcel(msg.result, formDataFor(msg.result))}>
+                              <Download size={12} /> Excel
+                            </Button>
+                            <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => shareToWhatsApp(msg.result, formDataFor(msg.result))}>
+                              <Share2 size={12} /> WhatsApp
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="glass-card rounded-2xl rounded-bl-md px-4 py-2.5 text-sm text-foreground">
+                          {msg.content}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
-                <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleImageAdd} className="hidden" />
-                <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageAdd} className="hidden" />
-              </div>
-
-              <Button type="submit" disabled={submitting} className="w-full rounded-xl cta-solid font-semibold">
-                {submitting ? (
-                  <><Loader2 size={16} className="animate-spin" /> AI is grading...</>
-                ) : (
-                  <><FileText size={16} /> Grade Assignment</>
-                )}
-              </Button>
-            </form>
-          </ScrollReveal>
-        ) : (
-          <ScrollReveal>
-            <div className="space-y-6">
-              <GradingResultCard result={result} title={form.title} studentName={form.student_name} subject={form.subject} gradeLevel={form.grade_level} />
-
-              {/* Export & Share bar */}
-              <div className="glass-card rounded-2xl p-5">
-                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Export & Share</h4>
-                <div className="flex flex-wrap gap-3">
-                  <Button variant="outline" size="sm" onClick={handleCopyResult} className="rounded-lg">
-                    {copied ? <Check size={14} /> : <Copy size={14} />}
-                    {copied ? "Copied!" : "Copy Text"}
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => exportAsPDF(result, form)} className="rounded-lg">
-                    <Download size={14} /> PDF
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => exportAsPPTX(result, form)} className="rounded-lg">
-                    <Download size={14} /> PPTX
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => exportAsExcel(result, form)} className="rounded-lg">
-                    <Download size={14} /> Excel
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => shareToWhatsApp(result, form)} className="rounded-lg">
-                    <Share2 size={14} /> WhatsApp
-                  </Button>
-                </div>
-              </div>
-
-              <Button onClick={handleNewGrading} className="w-full rounded-xl cta-solid font-semibold">
-                <Plus size={16} /> Grade Another Assignment
-              </Button>
+              ))}
             </div>
-          </ScrollReveal>
-        )}
+          )}
+        </div>
+      </div>
+
+      {/* Input bar */}
+      <div className="sticky bottom-0 border-t border-border bg-background/80 backdrop-blur-lg px-4 py-3">
+        <div className="max-w-2xl mx-auto">
+          {/* Image previews */}
+          {previews.length > 0 && (
+            <div className="flex gap-2 mb-2 overflow-x-auto pb-1">
+              {previews.map((src, i) => (
+                <div key={i} className="relative w-14 h-14 rounded-lg overflow-hidden border border-border flex-shrink-0">
+                  <img src={src} alt="" className="w-full h-full object-cover" />
+                  <button onClick={() => removeImage(i)} className="absolute top-0.5 right-0.5 bg-black/70 rounded-full p-0.5">
+                    <X size={10} className="text-white" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex items-end gap-2">
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                title="Upload files"
+              >
+                <Upload size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                title="Take photo"
+              >
+                <Camera size={18} />
+              </button>
+            </div>
+            <textarea
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Upload or describe the assignment..."
+              rows={1}
+              className="flex-1 resize-none rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring min-h-[40px] max-h-[120px]"
+              style={{ height: "auto", overflow: "hidden" }}
+              onInput={(e) => {
+                const t = e.target as HTMLTextAreaElement;
+                t.style.height = "auto";
+                t.style.height = Math.min(t.scrollHeight, 120) + "px";
+              }}
+            />
+            <button
+              onClick={handleSend}
+              disabled={sending || (!input.trim() && images.length === 0)}
+              className="p-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 transition-colors"
+            >
+              {sending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+            </button>
+          </div>
+          <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleImageAdd} className="hidden" />
+          <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageAdd} className="hidden" />
+        </div>
       </div>
     </div>
   );

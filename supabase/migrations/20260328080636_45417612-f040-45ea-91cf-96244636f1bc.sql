@@ -1,0 +1,1 @@
+ALTER TABLE public.assignments ALTER COLUMN title SET DEFAULT 'Untitled Assignment';

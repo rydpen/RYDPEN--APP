@@ -28,6 +28,7 @@ serve(async (req) => {
     const { assignmentId } = await req.json();
     if (!assignmentId) throw new Error("assignmentId is required");
 
+
     // Fetch assignment
     const { data: assignment, error: fetchError } = await supabase
       .from("assignments")
