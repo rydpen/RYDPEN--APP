@@ -5,8 +5,9 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import GradingResultCard from "@/components/GradingResultCard";
+import GradeHistorySidebar from "@/components/GradeHistorySidebar";
 import { exportAsPDF, exportAsPPTX, exportAsExcel, shareToWhatsApp } from "@/lib/exportUtils";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 
 interface ChatMessage {
   id: string;
@@ -24,7 +25,7 @@ const SUGGESTIONS = [
   "Grade a science assignment",
 ];
 
-const Grade = () => {
+const GradeContent = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -38,6 +39,7 @@ const Grade = () => {
   const [previews, setPreviews] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -84,7 +86,6 @@ const Grade = () => {
     setSending(true);
 
     try {
-      // Upload images
       const imageUrls: string[] = [];
       for (const file of currentImages) {
         const ext = file.name.split(".").pop();
@@ -126,6 +127,7 @@ const Grade = () => {
             : m
         )
       );
+      setRefreshKey((k) => k + 1);
     } catch (err: any) {
       console.error("Grading error:", err);
       setMessages((prev) =>
@@ -157,168 +159,209 @@ const Grade = () => {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const formDataFor = (r: any) => ({ title: "", subject: "", grade_level: "", student_name: "" });
+  const handleSelectHistory = (historyItem: any) => {
+    const r = historyItem;
+    const resultMsg: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      content: r.summary || "",
+      result: {
+        overall_score: r.overall_score,
+        grade: r.grade,
+        summary: r.summary,
+        strengths: r.strengths,
+        weaknesses: r.weaknesses,
+        detailed_feedback: r.detailed_feedback,
+        suggestions: r.suggestions,
+        study_recommendations: r.study_recommendations,
+      },
+    };
+    setMessages([
+      {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: r.assignments?.title || "Previous assignment",
+      },
+      resultMsg,
+    ]);
+  };
+
+  const formDataFor = () => ({ title: "", subject: "", grade_level: "", student_name: "" });
 
   const isWelcome = messages.length === 0;
 
   return (
-    <div className="min-h-screen flex flex-col pt-16">
-      {/* Chat area */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 pb-4">
-        <div className="max-w-2xl mx-auto">
-          {isWelcome ? (
-            <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
-              <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
-                <Sparkles className="w-8 h-8 text-primary" />
+    <div className="min-h-screen flex w-full">
+      <GradeHistorySidebar refreshKey={refreshKey} onSelectResult={handleSelectHistory} />
+
+      <div className="flex-1 flex flex-col">
+        <header className="h-12 flex items-center border-b border-border px-3">
+          <SidebarTrigger />
+          <span className="ml-3 text-sm font-medium text-muted-foreground">Rydpen AI Grading</span>
+        </header>
+
+        {/* Chat area */}
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 pb-4">
+          <div className="max-w-2xl mx-auto">
+            {isWelcome ? (
+              <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
+                <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
+                  <Sparkles className="w-8 h-8 text-primary" />
+                </div>
+                <h1 className="text-3xl font-bold text-foreground mb-2">How can I help today?</h1>
+                <p className="text-muted-foreground text-sm mb-8 max-w-md">
+                  Upload a test, take a photo, or paste student work — I'll grade it with detailed feedback.
+                </p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => { setInput(s); inputRef.current?.focus(); }}
+                      className="px-4 py-2 rounded-full border border-border text-sm text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <h1 className="text-3xl font-bold text-foreground mb-2">How can I help today?</h1>
-              <p className="text-muted-foreground text-sm mb-8 max-w-md">
-                Upload a test, take a photo, or paste student work — I'll grade it with detailed feedback.
-              </p>
-              <div className="flex flex-wrap justify-center gap-2">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => { setInput(s); inputRef.current?.focus(); }}
-                    className="px-4 py-2 rounded-full border border-border text-sm text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
-                  >
-                    {s}
-                  </button>
+            ) : (
+              <div className="space-y-6 py-6">
+                {messages.map((msg) => (
+                  <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                    {msg.role === "user" ? (
+                      <div className="max-w-[80%] space-y-2">
+                        {msg.images && msg.images.length > 0 && (
+                          <div className="flex flex-wrap gap-2 justify-end">
+                            {msg.images.map((src, i) => (
+                              <img key={i} src={src} alt="" className="w-20 h-20 rounded-lg object-cover border border-border" />
+                            ))}
+                          </div>
+                        )}
+                        {msg.content && (
+                          <div className="bg-primary text-primary-foreground rounded-2xl rounded-br-md px-4 py-2.5 text-sm">
+                            {msg.content}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="max-w-[90%] space-y-4">
+                        {msg.loading ? (
+                          <div className="glass-card rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-2 text-sm text-muted-foreground">
+                            <Loader2 size={16} className="animate-spin" />
+                            Rydpen AI is grading...
+                          </div>
+                        ) : msg.result ? (
+                          <div className="space-y-3">
+                            <GradingResultCard
+                              result={msg.result}
+                              title=""
+                              studentName={msg.result.student_name}
+                              subject={msg.result.subject}
+                              gradeLevel={msg.result.grade_level}
+                            />
+                            <div className="flex flex-wrap gap-2">
+                              <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => handleCopyResult(msg)}>
+                                {copiedId === msg.id ? <Check size={12} /> : <Copy size={12} />}
+                                {copiedId === msg.id ? "Copied" : "Copy"}
+                              </Button>
+                              <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsPDF(msg.result, formDataFor())}>
+                                <Download size={12} /> PDF
+                              </Button>
+                              <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsPPTX(msg.result, formDataFor())}>
+                                <Download size={12} /> PPTX
+                              </Button>
+                              <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsExcel(msg.result, formDataFor())}>
+                                <Download size={12} /> Excel
+                              </Button>
+                              <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => shareToWhatsApp(msg.result, formDataFor())}>
+                                <Share2 size={12} /> WhatsApp
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="glass-card rounded-2xl rounded-bl-md px-4 py-2.5 text-sm text-foreground">
+                            {msg.content}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
-            </div>
-          ) : (
-            <div className="space-y-6 py-6">
-              {messages.map((msg) => (
-                <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                  {msg.role === "user" ? (
-                    <div className="max-w-[80%] space-y-2">
-                      {msg.images && msg.images.length > 0 && (
-                        <div className="flex flex-wrap gap-2 justify-end">
-                          {msg.images.map((src, i) => (
-                            <img key={i} src={src} alt="" className="w-20 h-20 rounded-lg object-cover border border-border" />
-                          ))}
-                        </div>
-                      )}
-                      {msg.content && (
-                        <div className="bg-primary text-primary-foreground rounded-2xl rounded-br-md px-4 py-2.5 text-sm">
-                          {msg.content}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="max-w-[90%] space-y-4">
-                      {msg.loading ? (
-                        <div className="glass-card rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-2 text-sm text-muted-foreground">
-                          <Loader2 size={16} className="animate-spin" />
-                          Rydpen AI is grading...
-                        </div>
-                      ) : msg.result ? (
-                        <div className="space-y-3">
-                          <GradingResultCard
-                            result={msg.result}
-                            title=""
-                            studentName={msg.result.student_name}
-                            subject={msg.result.subject}
-                            gradeLevel={msg.result.grade_level}
-                          />
-                          <div className="flex flex-wrap gap-2">
-                            <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => handleCopyResult(msg)}>
-                              {copiedId === msg.id ? <Check size={12} /> : <Copy size={12} />}
-                              {copiedId === msg.id ? "Copied" : "Copy"}
-                            </Button>
-                            <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsPDF(msg.result, formDataFor(msg.result))}>
-                              <Download size={12} /> PDF
-                            </Button>
-                            <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsPPTX(msg.result, formDataFor(msg.result))}>
-                              <Download size={12} /> PPTX
-                            </Button>
-                            <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsExcel(msg.result, formDataFor(msg.result))}>
-                              <Download size={12} /> Excel
-                            </Button>
-                            <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => shareToWhatsApp(msg.result, formDataFor(msg.result))}>
-                              <Share2 size={12} /> WhatsApp
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="glass-card rounded-2xl rounded-bl-md px-4 py-2.5 text-sm text-foreground">
-                          {msg.content}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Input bar */}
-      <div className="sticky bottom-0 border-t border-border bg-background/80 backdrop-blur-lg px-4 py-3">
-        <div className="max-w-2xl mx-auto">
-          {/* Image previews */}
-          {previews.length > 0 && (
-            <div className="flex gap-2 mb-2 overflow-x-auto pb-1">
-              {previews.map((src, i) => (
-                <div key={i} className="relative w-14 h-14 rounded-lg overflow-hidden border border-border flex-shrink-0">
-                  <img src={src} alt="" className="w-full h-full object-cover" />
-                  <button onClick={() => removeImage(i)} className="absolute top-0.5 right-0.5 bg-black/70 rounded-full p-0.5">
-                    <X size={10} className="text-white" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="flex items-end gap-2">
-            <div className="flex gap-1">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                title="Upload files"
-              >
-                <Upload size={18} />
-              </button>
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                title="Take photo"
-              >
-                <Camera size={18} />
-              </button>
-            </div>
-            <textarea
-              ref={inputRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Upload or describe the assignment..."
-              rows={1}
-              className="flex-1 resize-none rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring min-h-[40px] max-h-[120px]"
-              style={{ height: "auto", overflow: "hidden" }}
-              onInput={(e) => {
-                const t = e.target as HTMLTextAreaElement;
-                t.style.height = "auto";
-                t.style.height = Math.min(t.scrollHeight, 120) + "px";
-              }}
-            />
-            <button
-              onClick={handleSend}
-              disabled={sending || (!input.trim() && images.length === 0)}
-              className="p-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 transition-colors"
-            >
-              {sending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
-            </button>
+            )}
           </div>
-          <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleImageAdd} className="hidden" />
-          <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageAdd} className="hidden" />
+        </div>
+
+        {/* Input bar */}
+        <div className="sticky bottom-0 border-t border-border bg-background/80 backdrop-blur-lg px-4 py-3">
+          <div className="max-w-2xl mx-auto">
+            {previews.length > 0 && (
+              <div className="flex gap-2 mb-2 overflow-x-auto pb-1">
+                {previews.map((src, i) => (
+                  <div key={i} className="relative w-14 h-14 rounded-lg overflow-hidden border border-border flex-shrink-0">
+                    <img src={src} alt="" className="w-full h-full object-cover" />
+                    <button onClick={() => removeImage(i)} className="absolute top-0.5 right-0.5 bg-black/70 rounded-full p-0.5">
+                      <X size={10} className="text-white" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex items-end gap-2">
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  title="Upload files"
+                >
+                  <Upload size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  title="Take photo"
+                >
+                  <Camera size={18} />
+                </button>
+              </div>
+              <textarea
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Upload or describe the assignment..."
+                rows={1}
+                className="flex-1 resize-none rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring min-h-[40px] max-h-[120px]"
+                style={{ height: "auto", overflow: "hidden" }}
+                onInput={(e) => {
+                  const t = e.target as HTMLTextAreaElement;
+                  t.style.height = "auto";
+                  t.style.height = Math.min(t.scrollHeight, 120) + "px";
+                }}
+              />
+              <button
+                onClick={handleSend}
+                disabled={sending || (!input.trim() && images.length === 0)}
+                className="p-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 transition-colors"
+              >
+                {sending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+              </button>
+            </div>
+            <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleImageAdd} className="hidden" />
+            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageAdd} className="hidden" />
+          </div>
         </div>
       </div>
     </div>
   );
 };
+
+const Grade = () => (
+  <SidebarProvider>
+    <GradeContent />
+  </SidebarProvider>
+);
 
 export default Grade;
