@@ -3,6 +3,7 @@ import { Camera, Zap, Target, BarChart3, Globe, School, Upload, Brain, MessageSq
 import heroClouds from "@/assets/hero-clouds.png";
 import AnimatedCounter from "@/components/AnimatedCounter";
 import ScrollReveal from "@/components/ScrollReveal";
+import HeroDemo from "@/components/HeroDemo";
 import { motion } from "framer-motion";
 
 const features = [
@@ -81,6 +82,8 @@ const Index = () => {
               </Link>
             </div>
           </motion.div>
+
+          <HeroDemo />
         </div>
 
         {/* Bottom tagline like Torō */}
