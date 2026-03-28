@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2 } from "lucide-react";
+import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,6 +8,7 @@ import GradingResultCard from "@/components/GradingResultCard";
 import GradeHistorySidebar from "@/components/GradeHistorySidebar";
 import { exportAsPDF, exportAsPPTX, exportAsExcel, shareToWhatsApp } from "@/lib/exportUtils";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { useNavigate } from "react-router-dom";
 
 interface ChatMessage {
   id: string;
@@ -22,12 +23,13 @@ const SUGGESTIONS = [
   "Grade a math test",
   "Mark an English essay",
   "Analyze handwriting",
-  "Grade a science assignment",
+  "Help me plan a lesson",
 ];
 
 const GradeContent = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -40,10 +42,30 @@ const GradeContent = () => {
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [displayName, setDisplayName] = useState<string | null>(null);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
+
+  // Fetch user display name
+  useEffect(() => {
+    if (!user) return;
+    const fetchName = async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("display_name")
+        .eq("user_id", user.id)
+        .single();
+      if (data?.display_name) {
+        setDisplayName(data.display_name);
+      } else {
+        // Fallback to email
+        setDisplayName(user.email?.split("@")[0] || null);
+      }
+    };
+    fetchName();
+  }, [user]);
 
   const handleImageAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -57,6 +79,13 @@ const GradeContent = () => {
     const newImages = images.filter((_, i) => i !== idx);
     setImages(newImages);
     setPreviews(newImages.map((f) => URL.createObjectURL(f)));
+  };
+
+  const isGradingRequest = (text: string, hasImages: boolean): boolean => {
+    if (hasImages) return true;
+    const gradingKeywords = ["grade", "mark", "score", "assess", "evaluate", "check", "review assignment", "test", "exam", "essay", "homework", "assignment"];
+    const lower = text.toLowerCase();
+    return gradingKeywords.some((kw) => lower.includes(kw));
   };
 
   const handleSend = async () => {
@@ -86,50 +115,73 @@ const GradeContent = () => {
     setSending(true);
 
     try {
-      const imageUrls: string[] = [];
-      for (const file of currentImages) {
-        const ext = file.name.split(".").pop();
-        const path = `${user.id}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
-        const { error: uploadError } = await supabase.storage.from("assignments").upload(path, file);
-        if (uploadError) throw uploadError;
-        imageUrls.push(path);
+      const hasImages = currentImages.length > 0;
+      const shouldGrade = isGradingRequest(currentInput, hasImages);
+
+      if (!shouldGrade && !hasImages) {
+        // Chat mode - general conversation
+        const history = messages
+          .filter((m) => !m.loading && m.content)
+          .map((m) => ({ role: m.role, content: m.content }));
+
+        const { data, error } = await supabase.functions.invoke("grade-assignment", {
+          body: { chatMessage: currentInput, history },
+        });
+
+        if (error) throw error;
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === loadingMsg.id
+              ? { ...m, loading: false, content: data.chatResponse || "I'm here to help!" }
+              : m
+          )
+        );
+      } else {
+        // Grading mode
+        const imageUrls: string[] = [];
+        for (const file of currentImages) {
+          const ext = file.name.split(".").pop();
+          const path = `${user.id}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+          const { error: uploadError } = await supabase.storage.from("assignments").upload(path, file);
+          if (uploadError) throw uploadError;
+          imageUrls.push(path);
+        }
+
+        const input_type = currentInput && hasImages ? "both" : hasImages ? "image" : "text";
+        const title = currentInput.slice(0, 60) || currentImages[0]?.name || "Untitled Assignment";
+
+        const { data: assignment, error: insertError } = await supabase
+          .from("assignments")
+          .insert({
+            user_id: user.id,
+            title,
+            text_content: currentInput || null,
+            image_urls: imageUrls.length > 0 ? imageUrls : null,
+            input_type,
+          })
+          .select()
+          .single();
+
+        if (insertError) throw insertError;
+
+        const { data, error } = await supabase.functions.invoke("grade-assignment", {
+          body: { assignmentId: assignment.id },
+        });
+
+        if (error) throw error;
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === loadingMsg.id
+              ? { ...m, loading: false, content: data.result.summary, result: data.result }
+              : m
+          )
+        );
+        setRefreshKey((k) => k + 1);
       }
-
-      const hasText = !!currentInput;
-      const hasImages = imageUrls.length > 0;
-      const input_type = hasText && hasImages ? "both" : hasImages ? "image" : "text";
-      const title = currentInput.slice(0, 60) || currentImages[0]?.name || "Untitled Assignment";
-
-      const { data: assignment, error: insertError } = await supabase
-        .from("assignments")
-        .insert({
-          user_id: user.id,
-          title,
-          text_content: currentInput || null,
-          image_urls: imageUrls.length > 0 ? imageUrls : null,
-          input_type,
-        })
-        .select()
-        .single();
-
-      if (insertError) throw insertError;
-
-      const { data, error } = await supabase.functions.invoke("grade-assignment", {
-        body: { assignmentId: assignment.id },
-      });
-
-      if (error) throw error;
-
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === loadingMsg.id
-            ? { ...m, loading: false, content: data.result.summary, result: data.result }
-            : m
-        )
-      );
-      setRefreshKey((k) => k + 1);
     } catch (err: any) {
-      console.error("Grading error:", err);
+      console.error("Error:", err);
       setMessages((prev) =>
         prev.map((m) =>
           m.id === loadingMsg.id
@@ -137,7 +189,7 @@ const GradeContent = () => {
             : m
         )
       );
-      toast({ title: "Grading failed", description: err.message, variant: "destructive" });
+      toast({ title: "Something went wrong", description: err.message, variant: "destructive" });
     } finally {
       setSending(false);
     }
@@ -189,15 +241,25 @@ const GradeContent = () => {
   const formDataFor = () => ({ title: "", subject: "", grade_level: "", student_name: "" });
 
   const isWelcome = messages.length === 0;
+  const firstName = displayName?.split(" ")[0] || "";
 
   return (
-    <div className="min-h-screen flex w-full">
+    <div className="h-screen flex w-full overflow-hidden">
       <GradeHistorySidebar refreshKey={refreshKey} onSelectResult={handleSelectHistory} />
 
-      <div className="flex-1 flex flex-col">
-        <header className="h-12 flex items-center border-b border-border px-3">
+      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+        <header className="h-12 flex items-center border-b border-border px-3 flex-shrink-0">
           <SidebarTrigger />
-          <span className="ml-3 text-sm font-medium text-muted-foreground">Rydpen AI Grading</span>
+          <span className="ml-3 text-sm font-medium text-muted-foreground flex-1">Rydpen AI</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-xs text-muted-foreground"
+            onClick={() => navigate("/dashboard")}
+          >
+            <ArrowLeft size={14} className="mr-1" />
+            Dashboard
+          </Button>
         </header>
 
         {/* Chat area */}
@@ -208,9 +270,13 @@ const GradeContent = () => {
                 <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
                   <Sparkles className="w-8 h-8 text-primary" />
                 </div>
-                <h1 className="text-3xl font-bold text-foreground mb-2">How can I help today?</h1>
+                <h1 className="text-3xl font-bold text-foreground mb-2">
+                  {displayName
+                    ? `Good to see you, ${firstName}! 👋`
+                    : "How can I help today?"}
+                </h1>
                 <p className="text-muted-foreground text-sm mb-8 max-w-md">
-                  Upload a test, take a photo, or paste student work — I'll grade it with detailed feedback.
+                  Upload a test, take a photo, or just chat — I'm here to help with grading, lesson planning, and more.
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
                   {SUGGESTIONS.map((s) => (
@@ -248,7 +314,7 @@ const GradeContent = () => {
                         {msg.loading ? (
                           <div className="glass-card rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-2 text-sm text-muted-foreground">
                             <Loader2 size={16} className="animate-spin" />
-                            Rydpen AI is grading...
+                            Rydpen AI is thinking...
                           </div>
                         ) : msg.result ? (
                           <div className="space-y-3">
@@ -279,7 +345,7 @@ const GradeContent = () => {
                             </div>
                           </div>
                         ) : (
-                          <div className="glass-card rounded-2xl rounded-bl-md px-4 py-2.5 text-sm text-foreground">
+                          <div className="bg-muted/50 rounded-2xl rounded-bl-md px-4 py-2.5 text-sm text-foreground">
                             {msg.content}
                           </div>
                         )}
@@ -293,7 +359,7 @@ const GradeContent = () => {
         </div>
 
         {/* Input bar */}
-        <div className="sticky bottom-0 border-t border-border bg-background/80 backdrop-blur-lg px-4 py-3">
+        <div className="border-t border-border bg-background/80 backdrop-blur-lg px-4 py-3 flex-shrink-0">
           <div className="max-w-2xl mx-auto">
             {previews.length > 0 && (
               <div className="flex gap-2 mb-2 overflow-x-auto pb-1">
@@ -331,7 +397,7 @@ const GradeContent = () => {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Upload or describe the assignment..."
+                placeholder="Chat or upload an assignment..."
                 rows={1}
                 className="flex-1 resize-none rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring min-h-[40px] max-h-[120px]"
                 style={{ height: "auto", overflow: "hidden" }}
