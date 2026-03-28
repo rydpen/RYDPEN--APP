@@ -13,6 +13,77 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
+    const body = await req.json();
+
+    // --- DEMO MODE: no auth required, quick grade for landing page ---
+    if (body.demoMode) {
+      const { rubric, studentAnswer } = body;
+      if (!rubric || !studentAnswer) throw new Error("rubric and studentAnswer are required for demo mode");
+
+      const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${LOVABLE_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "google/gemini-2.5-flash",
+          messages: [
+            {
+              role: "system",
+              content: `You are Rydpen AI, an expert educational grading assistant made by Rydpen. Grade the student's answer using the provided rubric. Respond ONLY with valid JSON using this structure:
+{"overall_score":<0-100>,"grade":"<A+ to F>","summary":"<2-3 sentences>","strengths":["..."],"weaknesses":["..."],"suggestions":["..."]}`
+            },
+            { role: "user", content: `Rubric: ${rubric}\n\nStudent Answer: ${studentAnswer}` },
+          ],
+          tools: [{
+            type: "function",
+            function: {
+              name: "submit_grading_result",
+              description: "Submit grading result",
+              parameters: {
+                type: "object",
+                properties: {
+                  overall_score: { type: "number" },
+                  grade: { type: "string" },
+                  summary: { type: "string" },
+                  strengths: { type: "array", items: { type: "string" } },
+                  weaknesses: { type: "array", items: { type: "string" } },
+                  suggestions: { type: "array", items: { type: "string" } },
+                },
+                required: ["overall_score", "grade", "summary"],
+              },
+            },
+          }],
+          tool_choice: { type: "function", function: { name: "submit_grading_result" } },
+        }),
+      });
+
+      if (!aiResponse.ok) {
+        const status = aiResponse.status;
+        if (status === 429) return new Response(JSON.stringify({ error: "Rate limited. Try again shortly." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        if (status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted." }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        throw new Error(`AI error: ${status}`);
+      }
+
+      const aiData = await aiResponse.json();
+      const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
+      let result;
+      if (toolCall) {
+        result = JSON.parse(toolCall.function.arguments);
+      } else {
+        const raw = aiData.choices?.[0]?.message?.content || "";
+        const cleaned = raw.replace(/```json\n?|```/g, "").trim();
+        result = JSON.parse(cleaned);
+      }
+
+      return new Response(JSON.stringify(result), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // --- AUTHENTICATED MODES ---
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("No authorization header");
 
@@ -24,7 +95,6 @@ serve(async (req) => {
     const { data: { user }, error: authError } = await anonClient.auth.getUser(authHeader.replace("Bearer ", ""));
     if (authError || !user) throw new Error("Unauthorized");
 
-    const body = await req.json();
     const { assignmentId, chatMessage } = body;
 
     // --- CHAT MODE: no assignment, just conversation ---
