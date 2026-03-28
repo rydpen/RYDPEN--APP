@@ -4,6 +4,7 @@ import heroClouds from "@/assets/hero-clouds.png";
 import AnimatedCounter from "@/components/AnimatedCounter";
 import ScrollReveal from "@/components/ScrollReveal";
 import HeroDemo from "@/components/HeroDemo";
+import RotatingWords from "@/components/RotatingWords";
 import { motion } from "framer-motion";
 
 const features = [
