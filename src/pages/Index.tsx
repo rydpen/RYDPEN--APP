@@ -4,6 +4,7 @@ import heroClouds from "@/assets/hero-clouds.png";
 import AnimatedCounter from "@/components/AnimatedCounter";
 import ScrollReveal from "@/components/ScrollReveal";
 import HeroDemo from "@/components/HeroDemo";
+import RotatingWords from "@/components/RotatingWords";
 import { motion } from "framer-motion";
 
 const features = [
@@ -48,48 +49,80 @@ const Index = () => {
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B141E]/30 via-[#0B141E]/50 to-[#0B141E]" />
 
         <div className="relative z-10 container mx-auto px-6 pt-32 pb-20">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            className="max-w-3xl"
-          >
-            <h1
+          <div className="max-w-3xl">
+            {/* Badge */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.1 }}
+              className="mb-6"
+            >
+              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass text-xs font-semibold text-muted-foreground tracking-wide uppercase">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                Now grading in 20+ countries
+              </span>
+            </motion.div>
+
+            {/* Headline */}
+            <motion.h1
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.25 }}
               className="text-5xl sm:text-6xl md:text-7xl font-extrabold text-foreground leading-[1.08] mb-6 drop-shadow-lg"
             >
-              AI-Powered Grading.{" "}
+              Grade smarter.{" "}
               <br className="hidden sm:block" />
-              Instant Feedback.
-            </h1>
+              <RotatingWords
+                words={["Teach more.", "Save hours.", "Scale fast.", "Stay fair."]}
+                className="text-secondary"
+              />
+            </motion.h1>
 
-            <p className="text-lg md:text-xl text-secondary max-w-xl mb-10 leading-relaxed drop-shadow-md">
-              We apply intelligent grading to your classroom workflow, transforming
-              stacks of assignments into instant, detailed feedback for every student.
-            </p>
+            {/* Subheadline */}
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.5 }}
+              className="text-lg md:text-xl text-secondary max-w-xl mb-10 leading-relaxed drop-shadow-md"
+            >
+              Rydpen turns stacks of assignments into instant, detailed feedback — so you can spend less time marking and more time inspiring.
+            </motion.p>
 
-            <div className="flex flex-wrap items-center gap-4">
+            {/* CTAs */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.7 }}
+              className="flex flex-wrap items-center gap-4"
+            >
               <Link
                 to="/contact"
-                className="px-7 py-3.5 rounded-lg cta-solid font-semibold text-sm hover:opacity-90 transition-all inline-flex items-center gap-2"
+                className="group px-7 py-3.5 rounded-lg cta-solid font-semibold text-sm hover:opacity-90 transition-all inline-flex items-center gap-2"
               >
-                Get Started
+                Start grading free
+                <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
               </Link>
               <Link
                 to="/pricing"
-                className="px-7 py-3.5 rounded-lg cta-outline font-semibold text-sm hover:bg-white/20 transition-all inline-flex items-center gap-2"
+                className="px-7 py-3.5 rounded-lg cta-outline font-semibold text-sm hover:bg-accent/80 transition-all inline-flex items-center gap-2"
               >
-                Learn More
+                See pricing
               </Link>
-            </div>
-          </motion.div>
+            </motion.div>
+          </div>
 
           <HeroDemo />
         </div>
 
-        {/* Bottom tagline like Torō */}
-        <div className="absolute bottom-8 right-8 z-10 hidden md:block">
-          <p className="text-sm text-white/60">Smart grading feels effortless, not heavy.</p>
-        </div>
+        {/* Bottom tagline */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 1, delay: 1.5 }}
+          className="absolute bottom-8 right-8 z-10 hidden md:block"
+        >
+          <p className="text-sm text-muted-foreground/60">Smart grading feels effortless, not heavy.</p>
+        </motion.div>
       </section>
 
       {/* Stats Bar */}
