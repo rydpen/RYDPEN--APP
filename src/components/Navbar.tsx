@@ -89,6 +89,10 @@ const Navbar = () => {
             transition={{ duration: 0.2 }}
             className="glass rounded-xl mt-2 px-4 py-3 flex flex-col gap-3 md:hidden"
           >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-muted-foreground">Theme</span>
+              <ThemeToggle />
+            </div>
             {navLinks.map((link) => (
               <Link
                 key={link.path}
