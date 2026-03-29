@@ -17,8 +17,8 @@ const Navbar = () => {
   const { user, signOut } = useAuth();
 
   return (
-    <nav className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-3xl">
-      <div className="glass rounded-xl px-4 py-2 flex items-center justify-between">
+    <nav className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-2xl">
+      <div className="glass rounded-full px-5 py-2 flex items-center justify-between">
         <Link to="/" className="text-base font-bold tracking-tight text-foreground">
           Rydpen
         </Link>
