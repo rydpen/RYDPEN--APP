@@ -14,6 +14,7 @@ import Pricing from "./pages/Pricing";
 import Contact from "./pages/Contact";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
+import StudentDetail from "./pages/StudentDetail";
 
 import Grade from "./pages/Grade";
 import Settings from "./pages/Settings";
