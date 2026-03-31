@@ -37,8 +37,11 @@ interface Props {
 const AT_RISK_THRESHOLD = 50;
 
 export default function StudentsTab({ results }: Props) {
+  const { user } = useAuth();
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [sendingAlert, setSendingAlert] = useState(false);
 
   const students = useMemo(() => {
     const map: Record<string, GradingRow[]> = {};
