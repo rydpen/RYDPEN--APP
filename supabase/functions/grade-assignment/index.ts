@@ -151,7 +151,7 @@ serve(async (req) => {
       await supabase.from("monthly_usage").insert({ user_id: user.id, month_year: monthYear, message_count: 1 });
     }
 
-    const { assignmentId, chatMessage } = body;
+    const { assignmentId, chatMessage, rubricCriteria, rubricName } = body;
 
     // --- CHAT MODE: no assignment, just conversation ---
     if (chatMessage && !assignmentId) {
