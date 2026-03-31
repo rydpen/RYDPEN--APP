@@ -83,6 +83,35 @@ serve(async (req) => {
       });
     }
 
+    // --- USAGE CHECK MODE ---
+    if (body.checkUsage) {
+      const authHeader = req.headers.get("Authorization");
+      if (!authHeader) throw new Error("No authorization header");
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const supabase = createClient(supabaseUrl, supabaseKey);
+      const anonClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!);
+      const { data: { user }, error: authError } = await anonClient.auth.getUser(authHeader.replace("Bearer ", ""));
+      if (authError || !user) throw new Error("Unauthorized");
+
+      const monthYear = new Date().toISOString().slice(0, 7);
+      const FREE_LIMIT = 10;
+
+      // Check if admin/dev (unlimited)
+      const { data: profile } = await supabase.from("profiles").select("role").eq("user_id", user.id).single();
+      const isAdmin = profile?.role === "admin";
+
+      const { data: usage } = await supabase.from("monthly_usage").select("message_count").eq("user_id", user.id).eq("month_year", monthYear).single();
+      const used = usage?.message_count || 0;
+
+      return new Response(JSON.stringify({
+        used,
+        limit: isAdmin ? null : FREE_LIMIT,
+        remaining: isAdmin ? null : Math.max(0, FREE_LIMIT - used),
+        unlimited: isAdmin,
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     // --- AUTHENTICATED MODES ---
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("No authorization header");
@@ -94,6 +123,33 @@ serve(async (req) => {
     const anonClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!);
     const { data: { user }, error: authError } = await anonClient.auth.getUser(authHeader.replace("Bearer ", ""));
     if (authError || !user) throw new Error("Unauthorized");
+
+    // --- USAGE LIMIT CHECK ---
+    const monthYear = new Date().toISOString().slice(0, 7);
+    const FREE_LIMIT = 10;
+    const { data: profile } = await supabase.from("profiles").select("role").eq("user_id", user.id).single();
+    const isAdmin = profile?.role === "admin";
+
+    if (!isAdmin) {
+      const { data: usage } = await supabase.from("monthly_usage").select("message_count").eq("user_id", user.id).eq("month_year", monthYear).single();
+      const used = usage?.message_count || 0;
+      if (used >= FREE_LIMIT) {
+        return new Response(JSON.stringify({
+          error: "Monthly message limit reached. You've used all 10 free messages this month. Upgrade to continue.",
+          limitReached: true,
+          used,
+          limit: FREE_LIMIT,
+        }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
+
+    // Increment usage count
+    const { data: existingUsage } = await supabase.from("monthly_usage").select("id, message_count").eq("user_id", user.id).eq("month_year", monthYear).single();
+    if (existingUsage) {
+      await supabase.from("monthly_usage").update({ message_count: existingUsage.message_count + 1, updated_at: new Date().toISOString() }).eq("id", existingUsage.id);
+    } else {
+      await supabase.from("monthly_usage").insert({ user_id: user.id, month_year: monthYear, message_count: 1 });
+    }
 
     const { assignmentId, chatMessage } = body;
 

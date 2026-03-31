@@ -49,6 +49,20 @@ const GradeContent = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [usageInfo, setUsageInfo] = useState<{ used: number; limit: number | null; remaining: number | null; unlimited: boolean } | null>(null);
+
+  const fetchUsage = async () => {
+    try {
+      const { data } = await supabase.functions.invoke("grade-assignment", { body: { checkUsage: true } });
+      if (data) setUsageInfo(data);
+    } catch (e) {
+      console.error("Failed to fetch usage:", e);
+    }
+  };
+
+  useEffect(() => {
+    if (user) fetchUsage();
+  }, [user]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -97,6 +111,16 @@ const GradeContent = () => {
   const handleSend = async () => {
     if (!user || sending) return;
     if (!input.trim() && images.length === 0) return;
+
+    // Check usage limit
+    if (usageInfo && !usageInfo.unlimited && usageInfo.remaining !== null && usageInfo.remaining <= 0) {
+      toast({
+        title: "Monthly limit reached",
+        description: "You've used all 10 free messages this month. Upgrade your plan to continue.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
@@ -198,6 +222,7 @@ const GradeContent = () => {
       toast({ title: "Something went wrong", description: err.message, variant: "destructive" });
     } finally {
       setSending(false);
+      fetchUsage();
     }
   };
 
@@ -257,6 +282,11 @@ const GradeContent = () => {
         <header className="h-12 flex items-center border-b border-border px-3 flex-shrink-0">
           <SidebarTrigger />
           <span className="ml-3 text-sm font-medium text-muted-foreground flex-1">Rydpen AI</span>
+          {usageInfo && !usageInfo.unlimited && (
+            <span className={`text-xs mr-3 px-2 py-1 rounded-full ${usageInfo.remaining && usageInfo.remaining > 3 ? 'bg-muted text-muted-foreground' : 'bg-destructive/10 text-destructive'}`}>
+              {usageInfo.remaining}/{usageInfo.limit} left
+            </span>
+          )}
           <Button
             variant="ghost"
             size="sm"
