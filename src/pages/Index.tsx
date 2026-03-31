@@ -67,7 +67,7 @@ const Index = () => {
           >
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass text-xs font-semibold text-muted-foreground tracking-wide uppercase">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              Now grading in 20+ countries 🚀
+              Now in active beta · growing fast 🚀
             </span>
           </motion.div>
 
