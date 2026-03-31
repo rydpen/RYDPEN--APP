@@ -52,6 +52,12 @@ const plans = [
         ],
       },
     ],
+    packs: [
+      { qty: 10, price: "KES 990", perUnit: "KES 99", save: null },
+      { qty: 50, price: "KES 3,950", perUnit: "KES 79", save: "Save 20%" },
+      { qty: 100, price: "KES 6,900", perUnit: "KES 69", save: "Save 30%" },
+      { qty: 250, price: "KES 14,750", perUnit: "KES 59", save: "Save 40%" },
+    ],
     cta: "Buy credits",
     ctaLink: "/contact",
     highlighted: false,
@@ -213,6 +219,30 @@ const Pricing = () => {
                     </div>
                   </div>
                 ))}
+
+                {"packs" in plan && plan.packs && (
+                  <div className="mb-4">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Credit packs</p>
+                    <div className="space-y-1.5">
+                      {plan.packs.map((pack) => (
+                        <div key={pack.qty} className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2">
+                          <div>
+                            <span className="text-xs font-semibold text-foreground">{pack.qty} submissions</span>
+                            <span className="text-[11px] text-muted-foreground ml-1.5">({pack.perUnit} ea)</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {pack.save && (
+                              <Badge variant="secondary" className="text-[9px] font-bold bg-primary/10 text-primary border-0">
+                                {pack.save}
+                              </Badge>
+                            )}
+                            <span className="text-xs font-bold text-foreground">{pack.price}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="mt-auto pt-4">
                   <Link
