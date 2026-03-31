@@ -220,6 +220,30 @@ const Pricing = () => {
                   </div>
                 ))}
 
+                {"packs" in plan && plan.packs && (
+                  <div className="mb-4">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Credit packs</p>
+                    <div className="space-y-1.5">
+                      {plan.packs.map((pack) => (
+                        <div key={pack.qty} className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2">
+                          <div>
+                            <span className="text-xs font-semibold text-foreground">{pack.qty} submissions</span>
+                            <span className="text-[11px] text-muted-foreground ml-1.5">({pack.perUnit} ea)</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {pack.save && (
+                              <Badge variant="secondary" className="text-[9px] font-bold bg-primary/10 text-primary border-0">
+                                {pack.save}
+                              </Badge>
+                            )}
+                            <span className="text-xs font-bold text-foreground">{pack.price}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-auto pt-4">
                   <Link
                     to={plan.ctaLink}
