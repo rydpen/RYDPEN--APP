@@ -131,7 +131,7 @@ const Index = () => {
                 <p className="text-3xl md:text-4xl font-extrabold text-foreground">
                   <AnimatedCounter end={stat.value} suffix={stat.suffix} />
                 </p>
-                <p className="text-sm text-muted-foreground mt-1">{stat.label}</p>
+                <p className="text-sm text-muted-foreground mt-1 whitespace-pre-line">{stat.label}</p>
               </div>
             ))}
           </div>
