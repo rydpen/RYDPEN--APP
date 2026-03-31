@@ -96,7 +96,16 @@ const GradeContent = () => {
   };
 
   useEffect(() => {
-    if (user) fetchUsage();
+    if (user) {
+      fetchUsage();
+      // Load rubrics
+      supabase
+        .from("rubrics")
+        .select("id, name, subject, criteria")
+        .eq("user_id", user.id)
+        .order("updated_at", { ascending: false })
+        .then(({ data }) => setRubrics((data as any) || []));
+    }
   }, [user]);
 
   useEffect(() => {
