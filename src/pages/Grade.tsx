@@ -222,6 +222,7 @@ const GradeContent = () => {
       toast({ title: "Something went wrong", description: err.message, variant: "destructive" });
     } finally {
       setSending(false);
+      fetchUsage();
     }
   };
 
