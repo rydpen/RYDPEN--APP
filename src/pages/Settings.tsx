@@ -198,9 +198,21 @@ const Settings = () => {
             </div>
 
             {/* Save */}
-            <div className="pt-2">
+            <div className="pt-2 flex flex-col sm:flex-row gap-3">
               <Button onClick={handleSave} disabled={saving} className="w-full sm:w-auto cta-solid rounded-xl font-semibold">
                 <Save size={15} /> {saving ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
+
+            {/* Sign Out */}
+            <div className="pt-4 border-t border-border">
+              <p className="text-xs text-muted-foreground mb-3">Sign out of your account</p>
+              <Button
+                variant="outline"
+                onClick={signOut}
+                className="gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
+              >
+                <LogOut size={15} /> Sign Out
               </Button>
             </div>
           </div>
