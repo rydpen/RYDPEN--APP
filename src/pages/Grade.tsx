@@ -112,6 +112,16 @@ const GradeContent = () => {
     if (!user || sending) return;
     if (!input.trim() && images.length === 0) return;
 
+    // Check usage limit
+    if (usageInfo && !usageInfo.unlimited && usageInfo.remaining !== null && usageInfo.remaining <= 0) {
+      toast({
+        title: "Monthly limit reached",
+        description: "You've used all 10 free messages this month. Upgrade your plan to continue.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
       role: "user",
