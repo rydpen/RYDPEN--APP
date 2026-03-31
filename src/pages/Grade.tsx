@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
-import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft } from "lucide-react";
+import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,8 +9,22 @@ import GradingResultCard from "@/components/GradingResultCard";
 import GradeHistorySidebar from "@/components/GradeHistorySidebar";
 import { exportAsPDF, exportAsPPTX, exportAsExcel, shareToWhatsApp } from "@/lib/exportUtils";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useTypingEffect } from "@/hooks/useTypingEffect";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+
+interface RubricOption {
+  id: string;
+  name: string;
+  subject: string | null;
+  criteria: any[];
+}
 
 interface ChatMessage {
   id: string;
@@ -69,6 +83,8 @@ const GradeContent = () => {
   const [refreshKey, setRefreshKey] = useState(0);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [usageInfo, setUsageInfo] = useState<{ used: number; limit: number | null; remaining: number | null; unlimited: boolean } | null>(null);
+  const [rubrics, setRubrics] = useState<RubricOption[]>([]);
+  const [selectedRubric, setSelectedRubric] = useState<RubricOption | null>(null);
 
   const fetchUsage = async () => {
     try {
@@ -80,7 +96,16 @@ const GradeContent = () => {
   };
 
   useEffect(() => {
-    if (user) fetchUsage();
+    if (user) {
+      fetchUsage();
+      // Load rubrics
+      supabase
+        .from("rubrics")
+        .select("id, name, subject, criteria")
+        .eq("user_id", user.id)
+        .order("updated_at", { ascending: false })
+        .then(({ data }) => setRubrics((data as any) || []));
+    }
   }, [user]);
 
   useEffect(() => {
@@ -194,8 +219,13 @@ const GradeContent = () => {
 
         if (insertError) throw insertError;
 
+        const gradeBody: any = { assignmentId: assignment.id };
+        if (selectedRubric) {
+          gradeBody.rubricCriteria = selectedRubric.criteria;
+          gradeBody.rubricName = selectedRubric.name;
+        }
         const { data, error } = await supabase.functions.invoke("grade-assignment", {
-          body: { assignmentId: assignment.id },
+          body: gradeBody,
         });
 
         if (error) throw error;
@@ -413,6 +443,47 @@ const GradeContent = () => {
         {/* Input bar */}
         <div className="border-t border-border bg-background px-2 sm:px-4 py-2 sm:py-3 flex-shrink-0">
           <div className="max-w-2xl mx-auto">
+            {/* Rubric selector */}
+            <div className="flex items-center gap-2 mb-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="gap-1.5 text-xs h-7 rounded-lg border-border">
+                    <BookOpen size={12} />
+                    {selectedRubric ? selectedRubric.name : "No rubric"}
+                    <ChevronDown size={11} />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-56">
+                  <DropdownMenuItem onClick={() => setSelectedRubric(null)} className="text-xs">
+                    No rubric (free-form grading)
+                  </DropdownMenuItem>
+                  {rubrics.length > 0 && <DropdownMenuSeparator />}
+                  {rubrics.map((r) => (
+                    <DropdownMenuItem key={r.id} onClick={() => setSelectedRubric(r)} className="text-xs">
+                      <div>
+                        <span className="font-medium">{r.name}</span>
+                        {r.subject && <span className="text-muted-foreground ml-1">· {r.subject}</span>}
+                      </div>
+                    </DropdownMenuItem>
+                  ))}
+                  {rubrics.length === 0 && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild className="text-xs">
+                        <Link to="/rubrics" className="text-primary">
+                          <BookOpen size={12} className="mr-1.5" /> Create a rubric
+                        </Link>
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {selectedRubric && (
+                <span className="text-[10px] text-muted-foreground">
+                  {selectedRubric.criteria.length} criteria
+                </span>
+              )}
+            </div>
             {previews.length > 0 && (
               <div className="flex gap-1.5 mb-2 overflow-x-auto pb-1">
                 {previews.map((src, i) => (
