@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, TrendingDown, TrendingUp, Search, ChevronDown, ChevronUp, Mail, Loader2 } from "lucide-react";
+import { AlertTriangle, TrendingDown, TrendingUp, Search, ChevronDown, ChevronUp, Mail, Loader2, ExternalLink } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -197,17 +198,26 @@ export default function StudentsTab({ results }: Props) {
             </button>
 
             {/* Expanded detail */}
-            {expanded === s.name && s.scores.length > 1 && (
+            {expanded === s.name && (
               <div className="px-4 pb-4 border-t border-border">
-                <p className="text-xs text-muted-foreground mt-3 mb-2">Score progression</p>
-                <ChartContainer config={miniChartConfig} className="h-[120px] w-full">
-                  <LineChart data={s.scores}>
-                    <XAxis dataKey="idx" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 9 }} />
-                    <YAxis domain={[0, 100]} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 9 }} />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Line type="monotone" dataKey="score" stroke="var(--color-score)" strokeWidth={2} dot={{ r: 3, fill: "var(--color-score)" }} />
-                  </LineChart>
-                </ChartContainer>
+                {s.scores.length > 1 && (
+                  <>
+                    <p className="text-xs text-muted-foreground mt-3 mb-2">Score progression</p>
+                    <ChartContainer config={miniChartConfig} className="h-[120px] w-full">
+                      <LineChart data={s.scores}>
+                        <XAxis dataKey="idx" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 9 }} />
+                        <YAxis domain={[0, 100]} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 9 }} />
+                        <ChartTooltip content={<ChartTooltipContent />} />
+                        <Line type="monotone" dataKey="score" stroke="var(--color-score)" strokeWidth={2} dot={{ r: 3, fill: "var(--color-score)" }} />
+                      </LineChart>
+                    </ChartContainer>
+                  </>
+                )}
+                <Link to={`/dashboard/student/${encodeURIComponent(s.name)}`}>
+                  <Button variant="outline" size="sm" className="mt-3 gap-1.5 text-xs w-full">
+                    <ExternalLink size={12} /> View Full Profile
+                  </Button>
+                </Link>
               </div>
             )}
           </div>
