@@ -45,9 +45,6 @@ const Navbar = () => {
               <Link to="/dashboard" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
                 Dashboard
               </Link>
-              <Link to="/analytics" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Analytics
-              </Link>
               <Link to="/settings" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
                 Settings
               </Link>
@@ -116,13 +113,6 @@ const Navbar = () => {
                   className={`text-sm font-medium transition-colors ${location.pathname === "/dashboard" ? "text-foreground" : "text-muted-foreground"}`}
                 >
                   Dashboard
-                </Link>
-                <Link
-                  to="/analytics"
-                  onClick={() => setMobileOpen(false)}
-                  className={`text-sm font-medium transition-colors ${location.pathname === "/analytics" ? "text-foreground" : "text-muted-foreground"}`}
-                >
-                  Analytics
                 </Link>
                 <Link
                   to="/settings"
