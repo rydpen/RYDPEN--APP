@@ -8,13 +8,20 @@ import { Button } from "@/components/ui/button";
 import OverviewTab from "@/components/dashboard/OverviewTab";
 import StudentsTab from "@/components/dashboard/StudentsTab";
 import ReportsTab from "@/components/dashboard/ReportsTab";
+import DateRangeFilter, { type DateRange } from "@/components/dashboard/DateRangeFilter";
 import type { GradingRow } from "@/components/dashboard/types";
+import { useMemo } from "react";
 
 const Dashboard = () => {
   const { user } = useAuth();
   const [results, setResults] = useState<GradingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [displayName, setDisplayName] = useState("");
+  const [dateRange, setDateRange] = useState<DateRange>({
+    from: undefined,
+    to: undefined,
+    label: "All time",
+  });
 
   useEffect(() => {
     if (!user) return;
@@ -37,6 +44,20 @@ const Dashboard = () => {
     };
     load();
   }, [user]);
+
+  const filteredResults = useMemo(() => {
+    if (!dateRange.from && !dateRange.to) return results;
+    return results.filter((r) => {
+      const d = new Date(r.created_at);
+      if (dateRange.from && d < dateRange.from) return false;
+      if (dateRange.to) {
+        const endOfDay = new Date(dateRange.to);
+        endOfDay.setHours(23, 59, 59, 999);
+        if (d > endOfDay) return false;
+      }
+      return true;
+    });
+  }, [results, dateRange]);
 
   if (loading) {
     return (
@@ -62,11 +83,14 @@ const Dashboard = () => {
                 : "Get started by grading your first assignment"}
             </p>
           </div>
-          <Link to="/grade">
-            <Button className="cta-solid rounded-xl font-semibold gap-2">
-              Grade Assignment <ArrowRight size={14} />
-            </Button>
-          </Link>
+          <div className="flex items-center gap-2">
+            <DateRangeFilter value={dateRange} onChange={setDateRange} />
+            <Link to="/grade">
+              <Button className="cta-solid rounded-xl font-semibold gap-2 text-sm h-8">
+                Grade <ArrowRight size={14} />
+              </Button>
+            </Link>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -84,13 +108,13 @@ const Dashboard = () => {
           </TabsList>
 
           <TabsContent value="overview">
-            <OverviewTab results={results} />
+            <OverviewTab results={filteredResults} />
           </TabsContent>
           <TabsContent value="students">
-            <StudentsTab results={results} />
+            <StudentsTab results={filteredResults} />
           </TabsContent>
           <TabsContent value="reports">
-            <ReportsTab results={results} />
+            <ReportsTab results={filteredResults} />
           </TabsContent>
         </Tabs>
       </div>

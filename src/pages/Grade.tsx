@@ -10,6 +10,7 @@ import GradeHistorySidebar from "@/components/GradeHistorySidebar";
 import { exportAsPDF, exportAsPPTX, exportAsExcel, shareToWhatsApp } from "@/lib/exportUtils";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useNavigate } from "react-router-dom";
+import { useTypingEffect } from "@/hooks/useTypingEffect";
 
 interface ChatMessage {
   id: string;
@@ -18,6 +19,7 @@ interface ChatMessage {
   images?: string[];
   result?: any;
   loading?: boolean;
+  isNew?: boolean; // flag for typing animation
 }
 
 const SUGGESTIONS = [
@@ -32,6 +34,22 @@ const SUGGESTIONS = [
   "Suggest teaching strategies",
   "Write assessments",
 ];
+
+/* ─── Typing Message Bubble ─── */
+function TypingBubble({ content, isNew }: { content: string; isNew?: boolean }) {
+  const { displayedText, isTyping } = useTypingEffect(content, !!isNew, 8);
+
+  return (
+    <div className="relative">
+      <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:mb-2 prose-headings:mt-3 prose-p:mb-2 prose-ul:mb-2 prose-ol:mb-2 prose-li:mb-0.5 prose-blockquote:border-primary/30 prose-blockquote:text-muted-foreground prose-code:text-primary prose-code:bg-primary/10 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none">
+        <ReactMarkdown>{displayedText || ""}</ReactMarkdown>
+      </div>
+      {isTyping && (
+        <span className="inline-block w-1.5 h-4 bg-foreground/70 animate-pulse ml-0.5 -mb-0.5 rounded-sm" />
+      )}
+    </div>
+  );
+}
 
 const GradeContent = () => {
   const { user } = useAuth();
@@ -69,21 +87,11 @@ const GradeContent = () => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
-  // Fetch user display name
   useEffect(() => {
     if (!user) return;
     const fetchName = async () => {
-      const { data } = await supabase
-        .from("profiles")
-        .select("display_name")
-        .eq("user_id", user.id)
-        .single();
-      if (data?.display_name) {
-        setDisplayName(data.display_name);
-      } else {
-        // Fallback to email
-        setDisplayName(user.email?.split("@")[0] || null);
-      }
+      const { data } = await supabase.from("profiles").select("display_name").eq("user_id", user.id).single();
+      setDisplayName(data?.display_name || user.email?.split("@")[0] || null);
     };
     fetchName();
   }, [user]);
@@ -105,15 +113,13 @@ const GradeContent = () => {
   const isGradingRequest = (text: string, hasImages: boolean): boolean => {
     if (hasImages) return true;
     const gradingKeywords = ["grade", "mark", "score", "assess", "evaluate", "check", "review assignment", "test", "exam", "essay", "homework", "assignment"];
-    const lower = text.toLowerCase();
-    return gradingKeywords.some((kw) => lower.includes(kw));
+    return gradingKeywords.some((kw) => text.toLowerCase().includes(kw));
   };
 
   const handleSend = async () => {
     if (!user || sending) return;
     if (!input.trim() && images.length === 0) return;
 
-    // Check usage limit
     if (usageInfo && !usageInfo.unlimited && usageInfo.remaining !== null && usageInfo.remaining <= 0) {
       toast({
         title: "Monthly limit reached",
@@ -150,7 +156,6 @@ const GradeContent = () => {
       const shouldGrade = isGradingRequest(currentInput, hasImages);
 
       if (!shouldGrade && !hasImages) {
-        // Chat mode - general conversation
         const history = messages
           .filter((m) => !m.loading && m.content)
           .map((m) => ({ role: m.role, content: m.content }));
@@ -164,12 +169,11 @@ const GradeContent = () => {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === loadingMsg.id
-              ? { ...m, loading: false, content: data.chatResponse || "I'm here to help!" }
+              ? { ...m, loading: false, content: data.chatResponse || "I'm here to help!", isNew: true }
               : m
           )
         );
       } else {
-        // Grading mode
         const imageUrls: string[] = [];
         for (const file of currentImages) {
           const ext = file.name.split(".").pop();
@@ -184,13 +188,7 @@ const GradeContent = () => {
 
         const { data: assignment, error: insertError } = await supabase
           .from("assignments")
-          .insert({
-            user_id: user.id,
-            title,
-            text_content: currentInput || null,
-            image_urls: imageUrls.length > 0 ? imageUrls : null,
-            input_type,
-          })
+          .insert({ user_id: user.id, title, text_content: currentInput || null, image_urls: imageUrls.length > 0 ? imageUrls : null, input_type })
           .select()
           .single();
 
@@ -205,7 +203,7 @@ const GradeContent = () => {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === loadingMsg.id
-              ? { ...m, loading: false, content: data.result.summary, result: data.result }
+              ? { ...m, loading: false, content: data.result.summary, result: data.result, isNew: true }
               : m
           )
         );
@@ -261,11 +259,7 @@ const GradeContent = () => {
       },
     };
     setMessages([
-      {
-        id: crypto.randomUUID(),
-        role: "user",
-        content: r.assignments?.title || "Previous assignment",
-      },
+      { id: crypto.randomUUID(), role: "user", content: r.assignments?.title || "Previous assignment" },
       resultMsg,
     ]);
   };
@@ -276,51 +270,63 @@ const GradeContent = () => {
   const firstName = displayName?.split(" ")[0] || "";
 
   return (
-    <div className="h-screen flex w-full overflow-hidden">
+    <div className="h-screen flex w-full overflow-hidden bg-background">
       <GradeHistorySidebar refreshKey={refreshKey} onSelectResult={handleSelectHistory} />
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        <header className="h-12 flex items-center border-b border-border px-3 flex-shrink-0">
-          <SidebarTrigger />
-          <span className="ml-3 text-sm font-medium text-muted-foreground flex-1">Rydpen AI</span>
+      <div className="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
+        {/* Header */}
+        <header className="h-12 flex items-center border-b border-border px-2 sm:px-3 flex-shrink-0 bg-background/80 backdrop-blur-md">
+          <SidebarTrigger className="shrink-0" />
+          <div className="flex items-center gap-2 ml-2 flex-1 min-w-0">
+            <div className="w-6 h-6 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+              <Sparkles size={13} className="text-primary" />
+            </div>
+            <span className="text-sm font-semibold text-foreground truncate">Rydpen AI</span>
+          </div>
           {usageInfo && !usageInfo.unlimited && (
-            <span className={`text-xs mr-3 px-2 py-1 rounded-full ${usageInfo.remaining && usageInfo.remaining > 3 ? 'bg-muted text-muted-foreground' : 'bg-destructive/10 text-destructive'}`}>
-              {usageInfo.remaining}/{usageInfo.limit} left
+            <span className={`text-[10px] sm:text-xs mr-2 px-2 py-0.5 rounded-full shrink-0 ${usageInfo.remaining && usageInfo.remaining > 3 ? 'bg-muted text-muted-foreground' : 'bg-destructive/10 text-destructive'}`}>
+              {usageInfo.remaining}/{usageInfo.limit}
             </span>
           )}
           <Button
             variant="ghost"
             size="sm"
-            className="text-xs text-muted-foreground"
+            className="text-xs text-muted-foreground shrink-0 hidden sm:flex"
             onClick={() => navigate("/dashboard")}
           >
             <ArrowLeft size={14} className="mr-1" />
             Dashboard
           </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="sm:hidden shrink-0 text-muted-foreground"
+            onClick={() => navigate("/dashboard")}
+          >
+            <ArrowLeft size={16} />
+          </Button>
         </header>
 
         {/* Chat area */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 pb-4">
-          <div className="max-w-2xl mx-auto">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto">
+          <div className="max-w-2xl mx-auto px-3 sm:px-4">
             {isWelcome ? (
-              <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
-                <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
-                  <Sparkles className="w-8 h-8 text-primary" />
+              <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-2">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-5">
+                  <Sparkles className="w-7 h-7 sm:w-8 sm:h-8 text-primary" />
                 </div>
-                <h1 className="text-3xl font-bold text-foreground mb-2">
-                  {displayName
-                    ? `Good to see you, ${firstName}! 👋`
-                    : "How can I help today?"}
+                <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
+                  {displayName ? `Hey ${firstName} 👋` : "How can I help?"}
                 </h1>
-                <p className="text-muted-foreground text-sm mb-8 max-w-md">
-                  Upload a test, take a photo, or just chat — I'm here to help with grading, lesson planning, and more.
+                <p className="text-muted-foreground text-xs sm:text-sm mb-6 max-w-md">
+                  Upload a test, snap a photo, or chat — grading, lesson planning, and more.
                 </p>
-                <div className="flex flex-wrap justify-center gap-2">
+                <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 max-w-lg">
                   {SUGGESTIONS.map((s) => (
                     <button
                       key={s}
                       onClick={() => { setInput(s); inputRef.current?.focus(); }}
-                      className="px-4 py-2 rounded-full border border-border text-sm text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
+                      className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-full border border-border text-xs sm:text-sm text-muted-foreground hover:text-foreground hover:border-foreground/30 hover:bg-muted/50 transition-all"
                     >
                       {s}
                     </button>
@@ -328,64 +334,73 @@ const GradeContent = () => {
                 </div>
               </div>
             ) : (
-              <div className="space-y-6 py-6">
+              <div className="space-y-5 py-4 sm:py-6">
                 {messages.map((msg) => (
                   <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                     {msg.role === "user" ? (
-                      <div className="max-w-[80%] space-y-2">
+                      <div className="max-w-[85%] sm:max-w-[75%] space-y-2">
                         {msg.images && msg.images.length > 0 && (
-                          <div className="flex flex-wrap gap-2 justify-end">
+                          <div className="flex flex-wrap gap-1.5 justify-end">
                             {msg.images.map((src, i) => (
-                              <img key={i} src={src} alt="" className="w-20 h-20 rounded-lg object-cover border border-border" />
+                              <img key={i} src={src} alt="" className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover border border-border" />
                             ))}
                           </div>
                         )}
                         {msg.content && (
-                          <div className="bg-primary text-primary-foreground rounded-2xl rounded-br-md px-4 py-2.5 text-sm">
+                          <div className="bg-primary text-primary-foreground rounded-2xl rounded-br-sm px-3.5 py-2.5 text-sm leading-relaxed">
                             {msg.content}
                           </div>
                         )}
                       </div>
                     ) : (
-                      <div className="max-w-[90%] space-y-4">
-                        {msg.loading ? (
-                          <div className="glass-card rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-2 text-sm text-muted-foreground">
-                            <Loader2 size={16} className="animate-spin" />
-                            Rydpen AI is thinking...
+                      <div className="max-w-[92%] sm:max-w-[85%] space-y-3">
+                        {/* AI avatar */}
+                        <div className="flex items-start gap-2.5">
+                          <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                            <Sparkles size={13} className="text-primary" />
                           </div>
-                        ) : msg.result ? (
-                          <div className="space-y-3">
-                            <GradingResultCard
-                              result={msg.result}
-                              title=""
-                              studentName={msg.result.student_name}
-                              subject={msg.result.subject}
-                              gradeLevel={msg.result.grade_level}
-                            />
-                            <div className="flex flex-wrap gap-2">
-                              <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => handleCopyResult(msg)}>
-                                {copiedId === msg.id ? <Check size={12} /> : <Copy size={12} />}
-                                {copiedId === msg.id ? "Copied" : "Copy"}
-                              </Button>
-                              <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsPDF(msg.result, formDataFor())}>
-                                <Download size={12} /> PDF
-                              </Button>
-                              <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsPPTX(msg.result, formDataFor())}>
-                                <Download size={12} /> PPTX
-                              </Button>
-                              <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => exportAsExcel(msg.result, formDataFor())}>
-                                <Download size={12} /> Excel
-                              </Button>
-                              <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={() => shareToWhatsApp(msg.result, formDataFor())}>
-                                <Share2 size={12} /> WhatsApp
-                              </Button>
-                            </div>
+                          <div className="flex-1 min-w-0">
+                            {msg.loading ? (
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                                <div className="flex gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: "0ms" }} />
+                                  <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: "150ms" }} />
+                                  <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: "300ms" }} />
+                                </div>
+                                <span className="text-xs">Thinking...</span>
+                              </div>
+                            ) : msg.result ? (
+                              <div className="space-y-3">
+                                <GradingResultCard
+                                  result={msg.result}
+                                  title=""
+                                  studentName={msg.result.student_name}
+                                  subject={msg.result.subject}
+                                  gradeLevel={msg.result.grade_level}
+                                />
+                                <div className="flex flex-wrap gap-1.5">
+                                  <Button variant="ghost" size="sm" className="h-7 rounded-lg text-[11px] text-muted-foreground hover:text-foreground" onClick={() => handleCopyResult(msg)}>
+                                    {copiedId === msg.id ? <Check size={11} /> : <Copy size={11} />}
+                                    {copiedId === msg.id ? "Copied" : "Copy"}
+                                  </Button>
+                                  <Button variant="ghost" size="sm" className="h-7 rounded-lg text-[11px] text-muted-foreground hover:text-foreground" onClick={() => exportAsPDF(msg.result, formDataFor())}>
+                                    <Download size={11} /> PDF
+                                  </Button>
+                                  <Button variant="ghost" size="sm" className="h-7 rounded-lg text-[11px] text-muted-foreground hover:text-foreground" onClick={() => exportAsExcel(msg.result, formDataFor())}>
+                                    <Download size={11} /> CSV
+                                  </Button>
+                                  <Button variant="ghost" size="sm" className="h-7 rounded-lg text-[11px] text-muted-foreground hover:text-foreground" onClick={() => shareToWhatsApp(msg.result, formDataFor())}>
+                                    <Share2 size={11} /> Share
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="text-sm text-foreground leading-relaxed">
+                                <TypingBubble content={msg.content} isNew={msg.isNew} />
+                              </div>
+                            )}
                           </div>
-                        ) : (
-                          <div className="bg-muted/50 rounded-2xl rounded-bl-md px-4 py-2.5 text-sm text-foreground prose prose-sm dark:prose-invert max-w-none prose-headings:mb-2 prose-headings:mt-3 prose-p:mb-2 prose-ul:mb-2 prose-ol:mb-2 prose-li:mb-0.5 prose-blockquote:border-primary/50 prose-blockquote:text-muted-foreground prose-code:text-primary prose-code:bg-primary/10 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none">
-                            <ReactMarkdown>{msg.content || ""}</ReactMarkdown>
-                          </div>
-                        )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -396,37 +411,37 @@ const GradeContent = () => {
         </div>
 
         {/* Input bar */}
-        <div className="border-t border-border bg-background/80 backdrop-blur-lg px-4 py-3 flex-shrink-0">
+        <div className="border-t border-border bg-background px-2 sm:px-4 py-2 sm:py-3 flex-shrink-0">
           <div className="max-w-2xl mx-auto">
             {previews.length > 0 && (
-              <div className="flex gap-2 mb-2 overflow-x-auto pb-1">
+              <div className="flex gap-1.5 mb-2 overflow-x-auto pb-1">
                 {previews.map((src, i) => (
-                  <div key={i} className="relative w-14 h-14 rounded-lg overflow-hidden border border-border flex-shrink-0">
+                  <div key={i} className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border border-border flex-shrink-0">
                     <img src={src} alt="" className="w-full h-full object-cover" />
-                    <button onClick={() => removeImage(i)} className="absolute top-0.5 right-0.5 bg-black/70 rounded-full p-0.5">
-                      <X size={10} className="text-white" />
+                    <button onClick={() => removeImage(i)} className="absolute top-0.5 right-0.5 bg-foreground/70 rounded-full p-0.5">
+                      <X size={9} className="text-background" />
                     </button>
                   </div>
                 ))}
               </div>
             )}
-            <div className="flex items-end gap-2">
-              <div className="flex gap-1">
+            <div className="flex items-end gap-1.5 sm:gap-2 rounded-2xl border border-border bg-card p-1.5 sm:p-2">
+              <div className="flex shrink-0">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   title="Upload files"
                 >
-                  <Upload size={18} />
+                  <Upload size={16} />
                 </button>
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
-                  className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   title="Take photo"
                 >
-                  <Camera size={18} />
+                  <Camera size={16} />
                 </button>
               </div>
               <textarea
@@ -434,9 +449,9 @@ const GradeContent = () => {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Chat or upload an assignment..."
+                placeholder="Message Rydpen AI..."
                 rows={1}
-                className="flex-1 resize-none rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring min-h-[40px] max-h-[120px]"
+                className="flex-1 resize-none bg-transparent px-2 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none min-h-[36px] max-h-[120px] min-w-0"
                 style={{ height: "auto", overflow: "hidden" }}
                 onInput={(e) => {
                   const t = e.target as HTMLTextAreaElement;
@@ -447,12 +462,15 @@ const GradeContent = () => {
               <button
                 onClick={handleSend}
                 disabled={sending || (!input.trim() && images.length === 0)}
-                className="p-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 transition-colors"
+                className="p-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-30 transition-colors shrink-0"
               >
-                {sending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+                {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               </button>
             </div>
-            <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleImageAdd} className="hidden" />
+            <p className="text-center text-[10px] text-muted-foreground/60 mt-1.5">
+              Rydpen AI can make mistakes. Verify important information.
+            </p>
+            <input ref={fileInputRef} type="file" accept="image/*,.pdf" multiple onChange={handleImageAdd} className="hidden" />
             <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageAdd} className="hidden" />
           </div>
         </div>
