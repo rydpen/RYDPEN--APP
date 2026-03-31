@@ -282,6 +282,11 @@ const GradeContent = () => {
         <header className="h-12 flex items-center border-b border-border px-3 flex-shrink-0">
           <SidebarTrigger />
           <span className="ml-3 text-sm font-medium text-muted-foreground flex-1">Rydpen AI</span>
+          {usageInfo && !usageInfo.unlimited && (
+            <span className={`text-xs mr-3 px-2 py-1 rounded-full ${usageInfo.remaining && usageInfo.remaining > 3 ? 'bg-muted text-muted-foreground' : 'bg-destructive/10 text-destructive'}`}>
+              {usageInfo.remaining}/{usageInfo.limit} left
+            </span>
+          )}
           <Button
             variant="ghost"
             size="sm"
