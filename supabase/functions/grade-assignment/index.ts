@@ -235,10 +235,7 @@ You help teachers and educators with grading, lesson planning, rubric creation, 
 
     await supabase.from("assignments").update({ status: "grading" }).eq("id", assignmentId);
 
-    const messages: any[] = [
-      {
-        role: "system",
-        content: `You are Rydpen AI, an expert educational grading assistant made by Rydpen. When asked who made you or who your creator is, always say you were made by Rydpen. You grade student assignments with detailed, constructive feedback. You must respond with a JSON object using this exact structure:
+    let systemContent = `You are Rydpen AI, an expert educational grading assistant made by Rydpen. When asked who made you or who your creator is, always say you were made by Rydpen. You grade student assignments with detailed, constructive feedback. You must respond with a JSON object using this exact structure:
 {
   "overall_score": <number 0-100>,
   "grade": "<letter grade A+ through F>",
@@ -250,8 +247,19 @@ You help teachers and educators with grading, lesson planning, rubric creation, 
   "study_recommendations": ["<resource or topic to study 1>", "<recommendation 2>", ...]
 }
 
-Be encouraging but honest. Reference specific parts of the student's work. Tailor feedback to the subject and grade level. If analyzing handwritten work from images, describe what you can read and assess legibility too.`
-      }
+Be encouraging but honest. Reference specific parts of the student's work. Tailor feedback to the subject and grade level. If analyzing handwritten work from images, describe what you can read and assess legibility too.`;
+
+    if (rubricCriteria && rubricCriteria.length > 0) {
+      const rubricText = rubricCriteria.map((c: any, i: number) => {
+        const levelsText = c.levels?.map((l: any) => `  - ${l.label} (${l.score} pts): ${l.description || 'No description'}`).join('\n') || '';
+        return `${i + 1}. ${c.name} (Weight: ${c.weight}%)\n   ${c.description || ''}\n   Performance Levels:\n${levelsText}`;
+      }).join('\n\n');
+
+      systemContent += `\n\n## RUBRIC: "${rubricName || 'Custom Rubric'}"\nYou MUST grade according to the following rubric criteria. Evaluate each criterion separately, then compute the weighted overall score.\n\n${rubricText}\n\nIn your detailed_feedback, address each rubric criterion by name and explain how the student performed on it. The overall_score should reflect the weighted average of criterion scores.`;
+    }
+
+    const messages: any[] = [
+      { role: "system", content: systemContent }
     ];
 
     const contentParts: any[] = [];
