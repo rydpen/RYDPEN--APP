@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Check, X, ArrowRight, Sparkles, Zap, Building2, GraduationCap } from "lucide-react";
+import { Check, X, ArrowRight, Sparkles, Zap, GraduationCap, Building2, School } from "lucide-react";
 import ScrollReveal from "@/components/ScrollReveal";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
@@ -8,26 +8,21 @@ const plans = [
   {
     name: "Explorer",
     icon: Sparkles,
-    tag: "Free — forever",
+    tag: "Testing, not working",
     price: "KES 0",
-    priceNote: "Free · no card needed · no expiry",
-    desc: "Tutors, small classes, and anyone trying Rydpen for the first time",
+    priceNote: "No card · no expiry",
+    desc: "Limited",
     sections: [
       {
-        title: "AI assistant",
+        title: "Included",
         items: [
-          { text: "Unlimited AI chat — lesson plans, explanations, curriculum help", included: true },
-          { text: "Rubric builder", included: true },
-          { text: "Lesson & activity generator", included: true },
-        ],
-      },
-      {
-        title: "Grading",
-        items: [
-          { text: "20 graded submissions / month", included: true },
-          { text: "Basic AI feedback", included: true },
-          { text: "Handwriting OCR", included: false },
-          { text: "Analytics dashboard", included: false },
+          { text: "10 graded submissions / month", included: true },
+          { text: "Basic feedback only", included: true },
+          { text: "AI chat — 50 messages/month", included: true },
+          { text: "1 classroom · 3 rubrics", included: true },
+          { text: "No OCR", included: false },
+          { text: "No exports", included: false },
+          { text: "No analytics", included: false },
         ],
       },
     ],
@@ -38,62 +33,74 @@ const plans = [
   {
     name: "Credits",
     icon: Zap,
-    tag: "Most popular",
-    price: "KES 30",
-    priceNote: "≈ $0.23 USD · packs below · credits never expire",
+    tag: "Default entry",
+    price: "KES 99",
     priceSuffix: "/ submission",
-    desc: "Lecturers and teachers grading in batches — midterms, finals, CATs",
+    priceNote: "By grading tier above · credits never expire",
+    desc: "Grade when you need it",
+    highlight: "Grade a paper for less than KES 2 per question",
     sections: [
       {
-        title: "AI assistant — unlimited",
+        title: "Included",
         items: [
-          { text: "Unlimited AI chat — ask it anything", included: true },
-          { text: "Lesson plans, unit planners, schemes of work", included: true },
-          { text: "Activity & assessment generator", included: true },
-          { text: "Rubric builder + style learning", included: true },
-        ],
-      },
-      {
-        title: "Grading — per credit",
-        items: [
-          { text: "Full AI feedback — essays, STEM, short answer", included: true },
+          { text: "All grading types", included: true },
           { text: "Handwriting OCR included", included: true },
+          { text: "Full AI feedback", included: true },
+          { text: "AI assistant — unlimited", included: true },
+          { text: "Analytics + export", included: true },
           { text: "Up to 5 classrooms", included: true },
-          { text: "Analytics dashboard", included: true },
-          { text: "PDF / CSV export", included: true },
         ],
       },
     ],
     cta: "Buy credits",
+    ctaLink: "/contact",
+    highlighted: false,
+  },
+  {
+    name: "Pro Teacher",
+    icon: GraduationCap,
+    tag: "Individual",
+    price: "KES 1,800",
+    priceSuffix: "/ mo",
+    priceNote: "≈ $14 USD · 200 submissions included",
+    desc: "Power users who grade weekly",
+    highlight: "Save 30+ hours of marking for KES 60/day",
+    sections: [
+      {
+        title: "Included",
+        items: [
+          { text: "200 submissions / month (all tiers)", included: true },
+          { text: "AI assistant — unlimited", included: true },
+          { text: "Advanced feedback + rubric learning", included: true },
+          { text: "OCR included", included: true },
+          { text: "Up to 10 classrooms", included: true },
+          { text: "Extra submissions: KES 50 each", included: true },
+        ],
+      },
+    ],
+    cta: "Get Pro",
     ctaLink: "/contact",
     highlighted: true,
   },
   {
     name: "Department",
     icon: Building2,
-    tag: "Subscription",
-    price: "KES 2,500",
-    priceNote: "≈ $19 USD · up to 500 graded submissions/mo",
+    tag: "Multiple teachers, one budget",
+    price: "KES 9,000",
     priceSuffix: "/ mo",
-    desc: "Heavy-load lecturers and departments grading 150+ submissions a month",
+    priceNote: "≈ $70 USD · 1,200 submissions pooled",
+    desc: "Multiple teachers, one budget",
     sections: [
       {
-        title: "AI assistant — unlimited",
+        title: "Everything in Pro, plus",
         items: [
-          { text: "Everything in Credits tier", included: true },
+          { text: "1,200 submissions / month pooled", included: true },
+          { text: "5–10 teacher accounts", included: true },
+          { text: "LMS sync — Canvas, Moodle, Blackboard", included: true },
+          { text: "Curriculum alignment (CBC, IGCSE, A-Level)", included: true },
           { text: "Multi-course lesson planning", included: true },
-          { text: "Curriculum alignment (CBC, IGCSE, A-Level, US standards)", included: true },
-        ],
-      },
-      {
-        title: "Grading",
-        items: [
-          { text: "500 submissions / month", included: true },
-          { text: "Full Symphony AI pipeline", included: true },
-          { text: "LMS sync (Canvas, Moodle, Blackboard)", included: true },
-          { text: "Unlimited classrooms", included: true },
-          { text: "Up to 5 TA accounts", included: true },
-          { text: "Priority support", included: true },
+          { text: "Admin analytics dashboard", included: true },
+          { text: "Extra submissions: KES 40 each", included: true },
         ],
       },
     ],
@@ -103,29 +110,22 @@ const plans = [
   },
   {
     name: "Institution",
-    icon: GraduationCap,
+    icon: School,
     tag: "Enterprise",
     price: "Custom",
-    priceNote: "Annual · per-seat or volume · negotiated",
-    desc: "Universities, colleges, polytechnics, and school networks",
+    priceNote: "KES 1,200–2,000 / teacher / month · annual",
+    desc: "Universities, colleges, school networks",
     sections: [
       {
-        title: "AI assistant — institution-wide",
+        title: "Everything in Department, plus",
         items: [
-          { text: "AI assistant for every staff member", included: true },
-          { text: "Department-level lesson libraries", included: true },
-          { text: "Custom curriculum frameworks", included: true },
-        ],
-      },
-      {
-        title: "Grading & platform",
-        items: [
-          { text: "Unlimited submissions", included: true },
-          { text: "Admin dashboard + audit logs", included: true },
+          { text: "Per-seat pricing · soft volume caps", included: true },
           { text: "SSO + LTI 1.3 integration", included: true },
+          { text: "Audit logs + admin dashboard", included: true },
           { text: "Dedicated onboarding + training", included: true },
           { text: "SLA + uptime guarantee", included: true },
           { text: "FERPA compliance docs", included: true },
+          { text: "Custom curriculum frameworks", included: true },
         ],
       },
     ],
@@ -140,7 +140,7 @@ const faqs = [
   { q: "Is it accurate for handwritten assignments?", a: "Yes. Our computer vision models are trained on diverse handwriting styles, including those common across African schools. Accuracy improves continuously as the system learns." },
   { q: "Which curricula does Rydpen support?", a: "Rydpen supports CBC (Kenya), WAEC, Cambridge, IB, IGCSE, A-Level, US standards, and custom curricula. You can define your own rubrics for any grading system." },
   { q: "Do credits expire?", a: "No. Credits never expire — buy a pack and use them whenever you need. Perfect for batch grading during midterms and finals." },
-  { q: "Can I switch between plans?", a: "Absolutely. Start free, buy credits when you need them, or subscribe to Department when your volume grows. Upgrade or downgrade anytime." },
+  { q: "Can I switch between plans?", a: "Absolutely. Start free, buy credits when you need them, or subscribe to Pro when your volume grows. Upgrade or downgrade anytime." },
   { q: "Is my data secure?", a: "Yes. All data is encrypted in transit and at rest. We comply with international data protection standards and never share student data with third parties." },
   { q: "What is the Symphony AI pipeline?", a: "Symphony is our advanced multi-stage AI grading system that combines handwriting OCR, rubric analysis, and contextual feedback generation for the most accurate and detailed results." },
 ];
@@ -162,7 +162,7 @@ const Pricing = () => {
         </ScrollReveal>
 
         {/* Pricing Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 max-w-7xl mx-auto mb-24">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-5 max-w-7xl mx-auto mb-24">
           {plans.map((plan, i) => (
             <ScrollReveal key={plan.name} delay={i * 0.08}>
               <div
@@ -189,6 +189,10 @@ const Pricing = () => {
                   )}
                   <p className="text-[11px] text-muted-foreground mt-1">{plan.priceNote}</p>
                 </div>
+
+                {"highlight" in plan && plan.highlight && (
+                  <p className="text-xs font-semibold text-primary mb-4">{plan.highlight}</p>
+                )}
 
                 {plan.sections.map((section) => (
                   <div key={section.title} className="mb-4">
