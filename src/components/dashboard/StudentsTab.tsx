@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, TrendingDown, TrendingUp, Search, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertTriangle, TrendingDown, TrendingUp, Search, ChevronDown, ChevronUp, Mail, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { Progress } from "@/components/ui/progress";
 import {
   ChartContainer,
@@ -33,8 +37,11 @@ interface Props {
 const AT_RISK_THRESHOLD = 50;
 
 export default function StudentsTab({ results }: Props) {
+  const { user } = useAuth();
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [sendingAlert, setSendingAlert] = useState(false);
 
   const students = useMemo(() => {
     const map: Record<string, GradingRow[]> = {};
@@ -81,7 +88,7 @@ export default function StudentsTab({ results }: Props) {
       {atRiskCount > 0 && (
         <div className="flex items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
           <AlertTriangle size={18} className="text-destructive shrink-0" />
-          <div>
+          <div className="flex-1">
             <p className="text-sm font-semibold text-foreground">
               {atRiskCount} student{atRiskCount > 1 ? "s" : ""} flagged as at-risk
             </p>
@@ -89,6 +96,47 @@ export default function StudentsTab({ results }: Props) {
               Scoring below {AT_RISK_THRESHOLD}% average or showing significant decline
             </p>
           </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 text-xs shrink-0 border-destructive/30 text-destructive hover:bg-destructive/10"
+            disabled={sendingAlert}
+            onClick={async () => {
+              if (!user?.email) return;
+              setSendingAlert(true);
+              try {
+                const atRiskStudents = students.filter((s) => s.atRisk).map((s) => ({
+                  name: s.name,
+                  avgScore: s.avgScore,
+                  trend: `${s.trend > 0 ? "+" : ""}${s.trend} pts`,
+                }));
+
+                const profileRes = await supabase.from("profiles").select("display_name").eq("user_id", user.id).single();
+
+                await supabase.functions.invoke("send-transactional-email", {
+                  body: {
+                    templateName: "at-risk-alert",
+                    recipientEmail: user.email,
+                    idempotencyKey: `at-risk-${user.id}-${new Date().toISOString().slice(0, 10)}`,
+                    templateData: {
+                      teacherName: profileRes.data?.display_name || user.email.split("@")[0],
+                      totalAtRisk: atRiskStudents.length,
+                      students: atRiskStudents.slice(0, 10),
+                    },
+                  },
+                });
+
+                toast({ title: "Alert sent!", description: `At-risk report emailed to ${user.email}` });
+              } catch (err: any) {
+                toast({ title: "Failed to send", description: err.message, variant: "destructive" });
+              } finally {
+                setSendingAlert(false);
+              }
+            }}
+          >
+            {sendingAlert ? <Loader2 size={13} className="animate-spin" /> : <Mail size={13} />}
+            Email Report
+          </Button>
         </div>
       )}
 
