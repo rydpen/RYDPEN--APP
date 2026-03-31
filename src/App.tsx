@@ -38,6 +38,7 @@ const AnimatedRoutes = () => {
         <Route path="/dashboard/student/:name" element={<PageTransition><ProtectedRoute><StudentDetail /></ProtectedRoute></PageTransition>} />
         <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
         <Route path="/grade" element={<PageTransition><ProtectedRoute><Grade /></ProtectedRoute></PageTransition>} />
+        <Route path="/rubrics" element={<PageTransition><ProtectedRoute><RubricBuilder /></ProtectedRoute></PageTransition>} />
         <Route path="/settings" element={<PageTransition><ProtectedRoute><Settings /></ProtectedRoute></PageTransition>} />
         <Route path="/unsubscribe" element={<PageTransition><Unsubscribe /></PageTransition>} />
         <Route path="*" element={<PageTransition><NotFound /></PageTransition>} />
