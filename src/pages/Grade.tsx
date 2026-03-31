@@ -83,6 +83,8 @@ const GradeContent = () => {
   const [refreshKey, setRefreshKey] = useState(0);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [usageInfo, setUsageInfo] = useState<{ used: number; limit: number | null; remaining: number | null; unlimited: boolean } | null>(null);
+  const [rubrics, setRubrics] = useState<RubricOption[]>([]);
+  const [selectedRubric, setSelectedRubric] = useState<RubricOption | null>(null);
 
   const fetchUsage = async () => {
     try {
