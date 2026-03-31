@@ -265,6 +265,39 @@ export type Database = {
         }
         Relationships: []
       }
+      rubrics: {
+        Row: {
+          created_at: string
+          criteria: Json
+          grade_level: string | null
+          id: string
+          name: string
+          subject: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          criteria?: Json
+          grade_level?: string | null
+          id?: string
+          name: string
+          subject?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          criteria?: Json
+          grade_level?: string | null
+          id?: string
+          name?: string
+          subject?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       suppressed_emails: {
         Row: {
           created_at: string

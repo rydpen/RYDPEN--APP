@@ -15,6 +15,7 @@ import Contact from "./pages/Contact";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import StudentDetail from "./pages/StudentDetail";
+import RubricBuilder from "./pages/RubricBuilder";
 
 import Grade from "./pages/Grade";
 import Settings from "./pages/Settings";
@@ -37,6 +38,7 @@ const AnimatedRoutes = () => {
         <Route path="/dashboard/student/:name" element={<PageTransition><ProtectedRoute><StudentDetail /></ProtectedRoute></PageTransition>} />
         <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
         <Route path="/grade" element={<PageTransition><ProtectedRoute><Grade /></ProtectedRoute></PageTransition>} />
+        <Route path="/rubrics" element={<PageTransition><ProtectedRoute><RubricBuilder /></ProtectedRoute></PageTransition>} />
         <Route path="/settings" element={<PageTransition><ProtectedRoute><Settings /></ProtectedRoute></PageTransition>} />
         <Route path="/unsubscribe" element={<PageTransition><Unsubscribe /></PageTransition>} />
         <Route path="*" element={<PageTransition><NotFound /></PageTransition>} />

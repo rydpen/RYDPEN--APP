@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, LogOut } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -14,7 +14,7 @@ const navLinks = [
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
 
   return (
     <nav className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-2xl">
@@ -48,13 +48,6 @@ const Navbar = () => {
               <Link to="/settings" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
                 Settings
               </Link>
-              <button
-                onClick={signOut}
-                className="flex items-center gap-2 px-4 py-1.5 text-xs font-semibold rounded-lg cta-outline hover:bg-white/20 transition-colors"
-              >
-                <LogOut size={14} />
-                Sign Out
-              </button>
             </div>
           ) : (
             <Link
@@ -121,14 +114,7 @@ const Navbar = () => {
                 >
                   Settings
                 </Link>
-                <button
-                  onClick={() => { signOut(); setMobileOpen(false); }}
-                  className="px-5 py-2 text-sm font-semibold rounded-lg cta-solid text-center flex items-center justify-center gap-2"
-                >
-                  <LogOut size={14} /> Sign Out
-                </button>
               </>
-            
             ) : (
               <Link
                 to="/auth"

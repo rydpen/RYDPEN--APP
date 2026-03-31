@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { User, Mail, Building, Camera, Save, ArrowLeft, Briefcase } from "lucide-react";
+import { User, Mail, Building, Camera, Save, ArrowLeft, Briefcase, LogOut } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -10,7 +10,7 @@ import { Link } from "react-router-dom";
 import ScrollReveal from "@/components/ScrollReveal";
 
 const Settings = () => {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(true);
@@ -198,9 +198,21 @@ const Settings = () => {
             </div>
 
             {/* Save */}
-            <div className="pt-2">
+            <div className="pt-2 flex flex-col sm:flex-row gap-3">
               <Button onClick={handleSave} disabled={saving} className="w-full sm:w-auto cta-solid rounded-xl font-semibold">
                 <Save size={15} /> {saving ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
+
+            {/* Sign Out */}
+            <div className="pt-4 border-t border-border">
+              <p className="text-xs text-muted-foreground mb-3">Sign out of your account</p>
+              <Button
+                variant="outline"
+                onClick={signOut}
+                className="gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
+              >
+                <LogOut size={15} /> Sign Out
               </Button>
             </div>
           </div>
