@@ -49,6 +49,20 @@ const GradeContent = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [usageInfo, setUsageInfo] = useState<{ used: number; limit: number | null; remaining: number | null; unlimited: boolean } | null>(null);
+
+  const fetchUsage = async () => {
+    try {
+      const { data } = await supabase.functions.invoke("grade-assignment", { body: { checkUsage: true } });
+      if (data) setUsageInfo(data);
+    } catch (e) {
+      console.error("Failed to fetch usage:", e);
+    }
+  };
+
+  useEffect(() => {
+    if (user) fetchUsage();
+  }, [user]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
