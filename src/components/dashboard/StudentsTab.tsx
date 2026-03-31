@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, TrendingDown, TrendingUp, Search, ChevronDown, ChevronUp, Mail, Loader2 } from "lucide-react";
+import { AlertTriangle, TrendingDown, TrendingUp, Search, ChevronDown, ChevronUp, Mail, Loader2, ExternalLink } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
