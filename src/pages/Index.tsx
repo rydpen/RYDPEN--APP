@@ -30,9 +30,9 @@ const testimonials = [
 ];
 
 const stats = [
-  { value: 10000, suffix: "+", label: "Assignments Graded" },
-  { value: 500, suffix: "+", label: "Educators" },
-  { value: 20, suffix: "+", label: "Countries" },
+  { value: 3, suffix: "x", label: "Faster Grading" },
+  { value: 10000, suffix: "+", label: "Submissions Graded" },
+  { value: 99, suffix: "%", label: "Grading Accuracy\nwith Advanced Vision" },
 ];
 
 const Index = () => {
@@ -67,7 +67,7 @@ const Index = () => {
           >
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass text-xs font-semibold text-muted-foreground tracking-wide uppercase">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              Now grading in 20+ countries 🚀
+              Now in active beta · growing fast 🚀
             </span>
           </motion.div>
 
@@ -131,7 +131,7 @@ const Index = () => {
                 <p className="text-3xl md:text-4xl font-extrabold text-foreground">
                   <AnimatedCounter end={stat.value} suffix={stat.suffix} />
                 </p>
-                <p className="text-sm text-muted-foreground mt-1">{stat.label}</p>
+                <p className="text-sm text-muted-foreground mt-1 whitespace-pre-line">{stat.label}</p>
               </div>
             ))}
           </div>
