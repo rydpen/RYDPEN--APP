@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
 import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -381,8 +382,8 @@ const GradeContent = () => {
                             </div>
                           </div>
                         ) : (
-                          <div className="bg-muted/50 rounded-2xl rounded-bl-md px-4 py-2.5 text-sm text-foreground">
-                            {msg.content}
+                          <div className="bg-muted/50 rounded-2xl rounded-bl-md px-4 py-2.5 text-sm text-foreground prose prose-sm dark:prose-invert max-w-none prose-headings:mb-2 prose-headings:mt-3 prose-p:mb-2 prose-ul:mb-2 prose-ol:mb-2 prose-li:mb-0.5 prose-blockquote:border-primary/50 prose-blockquote:text-muted-foreground prose-code:text-primary prose-code:bg-primary/10 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none">
+                            <ReactMarkdown>{msg.content || ""}</ReactMarkdown>
                           </div>
                         )}
                       </div>
