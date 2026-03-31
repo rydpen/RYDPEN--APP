@@ -52,6 +52,12 @@ const plans = [
         ],
       },
     ],
+    packs: [
+      { qty: 10, price: "KES 990", perUnit: "KES 99", save: null },
+      { qty: 50, price: "KES 3,950", perUnit: "KES 79", save: "Save 20%" },
+      { qty: 100, price: "KES 6,900", perUnit: "KES 69", save: "Save 30%" },
+      { qty: 250, price: "KES 14,750", perUnit: "KES 59", save: "Save 40%" },
+    ],
     cta: "Buy credits",
     ctaLink: "/contact",
     highlighted: false,
