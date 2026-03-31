@@ -115,13 +115,6 @@ const Navbar = () => {
                   Dashboard
                 </Link>
                 <Link
-                  to="/analytics"
-                  onClick={() => setMobileOpen(false)}
-                  className={`text-sm font-medium transition-colors ${location.pathname === "/analytics" ? "text-foreground" : "text-muted-foreground"}`}
-                >
-                  Analytics
-                </Link>
-                <Link
                   to="/settings"
                   onClick={() => setMobileOpen(false)}
                   className={`text-sm font-medium transition-colors ${location.pathname === "/settings" ? "text-foreground" : "text-muted-foreground"}`}
