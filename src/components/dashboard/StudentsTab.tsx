@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, TrendingDown, TrendingUp, Search, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertTriangle, TrendingDown, TrendingUp, Search, ChevronDown, ChevronUp, Mail, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { Progress } from "@/components/ui/progress";
 import {
   ChartContainer,
