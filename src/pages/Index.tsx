@@ -30,9 +30,9 @@ const testimonials = [
 ];
 
 const stats = [
-  { value: 10000, suffix: "+", label: "Assignments Graded" },
-  { value: 500, suffix: "+", label: "Educators" },
-  { value: 20, suffix: "+", label: "Countries" },
+  { value: 3, suffix: "x", label: "Faster Grading" },
+  { value: 10000, suffix: "+", label: "Submissions Graded" },
+  { value: 99, suffix: "%", label: "Grading Accuracy\nwith Advanced Vision" },
 ];
 
 const Index = () => {
