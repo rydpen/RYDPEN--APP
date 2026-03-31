@@ -219,8 +219,13 @@ const GradeContent = () => {
 
         if (insertError) throw insertError;
 
+        const gradeBody: any = { assignmentId: assignment.id };
+        if (selectedRubric) {
+          gradeBody.rubricCriteria = selectedRubric.criteria;
+          gradeBody.rubricName = selectedRubric.name;
+        }
         const { data, error } = await supabase.functions.invoke("grade-assignment", {
-          body: { assignmentId: assignment.id },
+          body: gradeBody,
         });
 
         if (error) throw error;
