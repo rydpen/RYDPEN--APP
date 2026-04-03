@@ -1,4 +1,4 @@
-import { Star, AlertTriangle, Lightbulb, BookOpen, Target } from "lucide-react";
+import { Star, AlertTriangle, Lightbulb, BookOpen } from "lucide-react";
 
 interface Props {
   result: any;
@@ -42,49 +42,6 @@ const GradingResultCard = ({ result, title, studentName, subject, gradeLevel }: 
       </div>
 
       <p className="text-sm text-muted-foreground leading-relaxed">{result.summary}</p>
-
-      {result.criterion_breakdown && result.criterion_breakdown.length > 0 && (
-        <div>
-          <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider mb-3 flex items-center gap-1.5">
-            <Target size={13} /> Rubric Breakdown
-          </h4>
-          <div className="space-y-3">
-            {result.criterion_breakdown.map((criterion: any, i: number) => (
-              <div key={i} className="rounded-lg border border-border/50 bg-card/30 p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-foreground">{criterion.name}</span>
-                    <span className="text-[10px] text-muted-foreground bg-muted px-1.5 rounded">
-                      {criterion.weight}%
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`text-sm font-bold ${getScoreColor(criterion.score)}`}>
-                      {criterion.score}
-                    </span>
-                    <span className="text-xs text-muted-foreground">/100</span>
-                  </div>
-                </div>
-                
-                {criterion.level_achieved && (
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] text-muted-foreground">Level:</span>
-                    <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded">
-                      {criterion.level_achieved}
-                    </span>
-                  </div>
-                )}
-                
-                {criterion.feedback && (
-                  <p className="text-xs text-muted-foreground leading-relaxed italic">
-                    {criterion.feedback}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {result.strengths?.length > 0 && (
         <div>
