@@ -46,7 +46,7 @@ const Footer = () => {
 
         <div className="border-t border-border/50 mt-12 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} Rydpen. All rights reserved.</p>
-          <p className="text-xs text-muted-foreground">Made with ❤️ for educators everywhere</p>
+          <p className="text-xs text-muted-foreground">Made with ❤️ for educators everywhere worldly</p>
         </div>
       </div>
     </footer>
