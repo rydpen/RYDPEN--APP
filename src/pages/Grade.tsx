@@ -286,6 +286,7 @@ const GradeContent = () => {
         detailed_feedback: r.detailed_feedback,
         suggestions: r.suggestions,
         study_recommendations: r.study_recommendations,
+        criterion_breakdown: r.criterion_breakdown,
       },
     };
     setMessages([

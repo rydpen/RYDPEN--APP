@@ -244,7 +244,16 @@ You help teachers and educators with grading, lesson planning, rubric creation, 
   "weaknesses": ["<weakness 1>", "<weakness 2>", ...],
   "detailed_feedback": "<paragraph with specific, actionable feedback referencing specific parts of the work>",
   "suggestions": ["<improvement suggestion 1>", "<suggestion 2>", ...],
-  "study_recommendations": ["<resource or topic to study 1>", "<recommendation 2>", ...]
+  "study_recommendations": ["<resource or topic to study 1>", "<recommendation 2>", ...],
+  "criterion_breakdown": [
+    {
+      "name": "Criterion name",
+      "score": <0-100>,
+      "weight": <percentage>,
+      "feedback": "<specific feedback for this criterion>",
+      "level_achieved": "Performance level achieved"
+    }
+  ]
 }
 
 Be encouraging but honest. Reference specific parts of the student's work. Tailor feedback to the subject and grade level. If analyzing handwritten work from images, describe what you can read and assess legibility too.`;
@@ -255,7 +264,7 @@ Be encouraging but honest. Reference specific parts of the student's work. Tailo
         return `${i + 1}. ${c.name} (Weight: ${c.weight}%)\n   ${c.description || ''}\n   Performance Levels:\n${levelsText}`;
       }).join('\n\n');
 
-      systemContent += `\n\n## RUBRIC: "${rubricName || 'Custom Rubric'}"\nYou MUST grade according to the following rubric criteria. Evaluate each criterion separately, then compute the weighted overall score.\n\n${rubricText}\n\nIn your detailed_feedback, address each rubric criterion by name and explain how the student performed on it. The overall_score should reflect the weighted average of criterion scores.`;
+      systemContent += `\n\n## RUBRIC: "${rubricName || 'Custom Rubric'}"\nYou MUST grade according to the following rubric criteria. Evaluate each criterion separately, then compute the weighted overall score.\n\n${rubricText}\n\nCRITICAL: You MUST include a "criterion_breakdown" array in your response with one entry for each rubric criterion. For each criterion:\n- Provide a score (0-100) \n- Include the weight percentage\n- Give specific feedback for that criterion\n- Indicate which performance level was achieved\n\nIn your detailed_feedback, address each rubric criterion by name and explain how the student performed on it. The overall_score should reflect the weighted average of criterion scores.`;
     }
 
     const messages: any[] = [
@@ -318,6 +327,19 @@ Be encouraging but honest. Reference specific parts of the student's work. Tailo
                 detailed_feedback: { type: "string", description: "Detailed paragraph feedback" },
                 suggestions: { type: "array", items: { type: "string" } },
                 study_recommendations: { type: "array", items: { type: "string" } },
+                criterion_breakdown: { 
+                  type: "array", 
+                  items: { 
+                    type: "object",
+                    properties: {
+                      name: { type: "string" },
+                      score: { type: "number" },
+                      weight: { type: "number" },
+                      feedback: { type: "string" },
+                      level_achieved: { type: "string" }
+                    }
+                  }
+                },
               },
               required: ["overall_score", "grade", "summary", "strengths", "weaknesses", "detailed_feedback", "suggestions", "study_recommendations"],
               additionalProperties: false,
@@ -376,6 +398,7 @@ Be encouraging but honest. Reference specific parts of the student's work. Tailo
         detailed_feedback: result.detailed_feedback,
         suggestions: result.suggestions,
         study_recommendations: result.study_recommendations,
+        criterion_breakdown: result.criterion_breakdown || null,
         raw_response: aiData,
       })
       .select()
