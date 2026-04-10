@@ -1,4 +1,11 @@
-import { Star, AlertTriangle, Lightbulb, BookOpen } from "lucide-react";
+import { Star, AlertTriangle, Lightbulb, BookOpen, User, Hash, ClipboardList } from "lucide-react";
+
+interface PerQuestionScore {
+  question: string;
+  score: number;
+  max_score: number;
+  feedback: string;
+}
 
 interface Props {
   result: any;
@@ -23,17 +30,42 @@ const GradingResultCard = ({ result, title, studentName, subject, gradeLevel }: 
     return "bg-red-500/20 border-red-500/30";
   };
 
+  const getQuestionScoreColor = (score: number, maxScore: number) => {
+    const pct = maxScore > 0 ? (score / maxScore) * 100 : 0;
+    return getScoreColor(pct);
+  };
+
+  const extractedName = result.student_name || studentName;
+  const extractedId = result.student_id;
+  const perQuestion: PerQuestionScore[] = result.per_question_scores || [];
+
   return (
     <div className="glass-card rounded-2xl p-6 space-y-6">
+      {/* Student identification (if extracted from paper) */}
+      {(extractedName || extractedId) && (
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground border-b border-border pb-3">
+          {extractedName && (
+            <span className="flex items-center gap-1">
+              <User size={12} /> {extractedName}
+            </span>
+          )}
+          {extractedId && (
+            <span className="flex items-center gap-1">
+              <Hash size={12} /> {extractedId}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Score header */}
       <div className="flex items-center gap-5">
         <div className={`w-16 h-16 rounded-xl flex items-center justify-center border-2 ${getGradeBg(result.overall_score)}`}>
           <span className={`text-2xl font-bold ${getScoreColor(result.overall_score)}`}>{result.grade}</span>
         </div>
         <div>
-          <h3 className="text-xl font-bold text-foreground">{title}</h3>
+          {title && <h3 className="text-xl font-bold text-foreground">{title}</h3>}
           <p className="text-sm text-muted-foreground">
-            {[studentName, subject, gradeLevel].filter(Boolean).join(" · ")}
+            {[subject, gradeLevel].filter(Boolean).join(" · ")}
           </p>
           <p className={`text-3xl font-extrabold mt-1 ${getScoreColor(result.overall_score)}`}>
             {result.overall_score}<span className="text-sm text-muted-foreground font-normal">/100</span>
@@ -42,6 +74,28 @@ const GradingResultCard = ({ result, title, studentName, subject, gradeLevel }: 
       </div>
 
       <p className="text-sm text-muted-foreground leading-relaxed">{result.summary}</p>
+
+      {/* Per-question breakdown */}
+      {perQuestion.length > 0 && (
+        <div>
+          <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider mb-3 flex items-center gap-1.5">
+            <ClipboardList size={13} /> Question Breakdown
+          </h4>
+          <div className="space-y-2">
+            {perQuestion.map((q, i) => (
+              <div key={i} className="rounded-lg border border-border p-3 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-foreground">{q.question}</span>
+                  <span className={`text-sm font-bold ${getQuestionScoreColor(q.score, q.max_score)}`}>
+                    {q.score}/{q.max_score}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">{q.feedback}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {result.strengths?.length > 0 && (
         <div>
