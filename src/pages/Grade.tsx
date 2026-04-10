@@ -486,14 +486,24 @@ const GradeContent = () => {
             </div>
             {previews.length > 0 && (
               <div className="flex gap-1.5 mb-2 overflow-x-auto pb-1">
-                {previews.map((src, i) => (
-                  <div key={i} className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border border-border flex-shrink-0">
-                    <img src={src} alt="" className="w-full h-full object-cover" />
-                    <button onClick={() => removeImage(i)} className="absolute top-0.5 right-0.5 bg-foreground/70 rounded-full p-0.5">
-                      <X size={9} className="text-background" />
-                    </button>
-                  </div>
-                ))}
+                {previews.map((src, i) => {
+                  const isPdf = images[i]?.type === "application/pdf" || images[i]?.name?.toLowerCase().endsWith(".pdf");
+                  return (
+                    <div key={i} className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border border-border flex-shrink-0">
+                      {isPdf ? (
+                        <div className="w-full h-full bg-muted flex flex-col items-center justify-center">
+                          <FileText size={18} className="text-muted-foreground" />
+                          <span className="text-[8px] text-muted-foreground mt-0.5">PDF</span>
+                        </div>
+                      ) : (
+                        <img src={src} alt="" className="w-full h-full object-cover" />
+                      )}
+                      <button onClick={() => removeImage(i)} className="absolute top-0.5 right-0.5 bg-foreground/70 rounded-full p-0.5">
+                        <X size={9} className="text-background" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
             <div className="flex items-end gap-1.5 sm:gap-2 rounded-2xl border border-border bg-card p-1.5 sm:p-2">
