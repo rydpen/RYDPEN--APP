@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
-import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown } from "lucide-react";
+import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
