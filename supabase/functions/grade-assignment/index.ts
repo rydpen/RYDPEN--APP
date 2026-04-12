@@ -62,6 +62,15 @@ const CHAT_SYSTEM_PROMPT = `You are Rydpen AI, a friendly and expert educational
 ## Your Role
 You help teachers and educators with grading, lesson planning, rubric creation, student support, activity ideas, curriculum design, and general educational conversation.
 
+## CONTEXTUAL MEMORY
+You have access to the teacher's real data from their Rydpen dashboard. This data is provided below as "TEACHER CONTEXT". Use it to:
+- Remember past grading results and reference them when relevant.
+- Know which students are performing well and which need attention.
+- Identify trends (improving, declining, at-risk students).
+- Explain dashboard metrics in simple, plain language when asked.
+- Proactively mention relevant insights (e.g., "I noticed Sarah's scores have been dropping — would you like to discuss intervention strategies?").
+- When the teacher asks about class performance, student trends, or dashboard data, use the provided context to give specific, data-backed answers.
+
 ## Response Formatting Rules
 - **Always use clean, well-structured Markdown** in your responses.
 - Use **headings** (##, ###) to organize sections when the response has multiple parts.
@@ -76,7 +85,7 @@ You help teachers and educators with grading, lesson planning, rubric creation, 
 
 ## Tone & Style
 - Be warm, encouraging, and professional.
-- If someone greets you, greet them back warmly with personality.
+- If someone greets you, greet them back warmly with personality. Use their name if you know it.
 - Give actionable, specific answers — not vague generalities.
 - When asked to create something (rubric, lesson plan, etc.), provide a complete, ready-to-use version.
 - Ask clarifying questions when needed, but format them as a clean numbered list.
@@ -159,19 +168,10 @@ async function fileToDataUri(supabase: any, storagePath: string): Promise<{ uri:
       binary += String.fromCharCode(bytes[i]);
     }
     const base64 = btoa(binary);
-
-    // Detect MIME type from extension
     const ext = storagePath.split(".").pop()?.toLowerCase() || "";
     const mimeMap: Record<string, string> = {
-      pdf: "application/pdf",
-      png: "image/png",
-      jpg: "image/jpeg",
-      jpeg: "image/jpeg",
-      gif: "image/gif",
-      webp: "image/webp",
-      bmp: "image/bmp",
-      tiff: "image/tiff",
-      heic: "image/heic",
+      pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+      gif: "image/gif", webp: "image/webp", bmp: "image/bmp", tiff: "image/tiff", heic: "image/heic",
     };
     const mimeType = mimeMap[ext] || "application/octet-stream";
     return { uri: `data:${mimeType};base64,${base64}`, mimeType };
@@ -191,6 +191,111 @@ function parseAiResult(aiData: any): any {
   const jsonMatch = content.match(/\{[\s\S]*\}/);
   if (jsonMatch) return JSON.parse(jsonMatch[0]);
   throw new Error("Could not parse AI response");
+}
+
+/** Build teacher context from their data for AI memory */
+async function buildTeacherContext(supabase: any, userId: string): Promise<string> {
+  const parts: string[] = [];
+
+  // 1. Teacher profile
+  const { data: profile } = await supabase.from("profiles").select("display_name, institution, role").eq("user_id", userId).single();
+  if (profile) {
+    parts.push(`## Teacher Profile\n- Name: ${profile.display_name || "Unknown"}\n- Institution: ${profile.institution || "Not set"}\n- Role: ${profile.role || "teacher"}`);
+  }
+
+  // 2. Recent grading results with assignment details (last 50)
+  const { data: recentGrades } = await supabase
+    .from("grading_results")
+    .select("overall_score, grade, summary, strengths, weaknesses, created_at, assignments(title, subject, student_name, grade_level)")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (recentGrades && recentGrades.length > 0) {
+    // Overall stats
+    const scores = recentGrades.filter((r: any) => r.overall_score != null).map((r: any) => r.overall_score);
+    const avgScore = scores.length > 0 ? (scores.reduce((a: number, b: number) => a + b, 0) / scores.length).toFixed(1) : "N/A";
+
+    // Student performance map
+    const studentMap: Record<string, { scores: number[]; subjects: Set<string> }> = {};
+    for (const r of recentGrades) {
+      const name = r.assignments?.student_name;
+      if (!name) continue;
+      if (!studentMap[name]) studentMap[name] = { scores: [], subjects: new Set() };
+      if (r.overall_score != null) studentMap[name].scores.push(r.overall_score);
+      if (r.assignments?.subject) studentMap[name].subjects.add(r.assignments.subject);
+    }
+
+    // Categorize students
+    const studentSummaries: string[] = [];
+    const atRisk: string[] = [];
+    const topPerformers: string[] = [];
+    const declining: string[] = [];
+
+    for (const [name, data] of Object.entries(studentMap)) {
+      if (data.scores.length === 0) continue;
+      const avg = data.scores.reduce((a, b) => a + b, 0) / data.scores.length;
+      const subjects = Array.from(data.subjects).join(", ");
+      const recent = data.scores.slice(0, 3);
+      const older = data.scores.slice(3, 6);
+      const recentAvg = recent.reduce((a, b) => a + b, 0) / recent.length;
+      const olderAvg = older.length > 0 ? older.reduce((a, b) => a + b, 0) / older.length : recentAvg;
+      const trend = recentAvg - olderAvg;
+
+      let status = "stable";
+      if (avg < 50) { status = "at-risk"; atRisk.push(name); }
+      else if (trend < -10) { status = "declining"; declining.push(name); }
+      else if (avg >= 80) { status = "top performer"; topPerformers.push(name); }
+
+      studentSummaries.push(`- ${name}: avg ${avg.toFixed(0)}%, ${data.scores.length} assignments, subjects: ${subjects || "N/A"}, trend: ${trend > 0 ? "+" : ""}${trend.toFixed(0)}pts, status: ${status}`);
+    }
+
+    // Subject performance
+    const subjectMap: Record<string, number[]> = {};
+    for (const r of recentGrades) {
+      const subj = r.assignments?.subject;
+      if (subj && r.overall_score != null) {
+        if (!subjectMap[subj]) subjectMap[subj] = [];
+        subjectMap[subj].push(r.overall_score);
+      }
+    }
+    const subjectLines = Object.entries(subjectMap).map(([subj, scores]) => {
+      const avg = (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(0);
+      return `- ${subj}: avg ${avg}%, ${scores.length} submissions`;
+    });
+
+    // Grade distribution
+    const gradeCounts: Record<string, number> = {};
+    for (const r of recentGrades) {
+      if (r.grade) gradeCounts[r.grade] = (gradeCounts[r.grade] || 0) + 1;
+    }
+    const gradeLine = Object.entries(gradeCounts).map(([g, c]) => `${g}: ${c}`).join(", ");
+
+    parts.push(`## Dashboard Overview (${recentGrades.length} recent gradings)\n- Class average: ${avgScore}%\n- Grade distribution: ${gradeLine}\n- Total unique students: ${Object.keys(studentMap).length}`);
+
+    if (topPerformers.length > 0) parts.push(`\n### 🌟 Top Performers (avg ≥80%)\n${topPerformers.join(", ")}`);
+    if (atRisk.length > 0) parts.push(`\n### ⚠️ At-Risk Students (avg <50%)\n${atRisk.join(", ")}`);
+    if (declining.length > 0) parts.push(`\n### 📉 Declining Students (recent drop >10pts)\n${declining.join(", ")}`);
+    if (subjectLines.length > 0) parts.push(`\n### Subject Performance\n${subjectLines.join("\n")}`);
+    if (studentSummaries.length > 0) parts.push(`\n### All Students\n${studentSummaries.join("\n")}`);
+
+    // Recent 5 grading summaries
+    const recentSummaries = recentGrades.slice(0, 5).map((r: any) => {
+      const date = new Date(r.created_at).toLocaleDateString();
+      return `- [${date}] ${r.assignments?.student_name || "Unknown"} — "${r.assignments?.title || "Untitled"}" (${r.assignments?.subject || "N/A"}): ${r.overall_score}% (${r.grade}) — ${r.summary?.slice(0, 100) || "No summary"}`;
+    });
+    parts.push(`\n### Recent Gradings\n${recentSummaries.join("\n")}`);
+  }
+
+  // 3. Rubrics
+  const { data: rubrics } = await supabase.from("rubrics").select("name, subject, grade_level").eq("user_id", userId).limit(10);
+  if (rubrics && rubrics.length > 0) {
+    const rubricLines = rubrics.map((r: any) => `- ${r.name} (${r.subject || "General"}, ${r.grade_level || "All levels"})`);
+    parts.push(`\n## Teacher's Rubrics\n${rubricLines.join("\n")}`);
+  }
+
+  if (parts.length === 0) return "";
+  return `\n\n---\nTEACHER CONTEXT (use this data to provide personalized, data-informed responses):\n${parts.join("\n\n")}`;
 }
 
 serve(async (req) => {
@@ -298,6 +403,10 @@ serve(async (req) => {
 
     // ─── CHAT MODE ───
     if (chatMessage && !assignmentId) {
+      // Build teacher context for memory
+      const teacherContext = await buildTeacherContext(supabase, user.id);
+      const fullSystemPrompt = CHAT_SYSTEM_PROMPT + teacherContext;
+
       const chatMessages = body.history || [];
       const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
@@ -305,7 +414,7 @@ serve(async (req) => {
         body: JSON.stringify({
           model: "google/gemini-2.5-flash",
           messages: [
-            { role: "system", content: CHAT_SYSTEM_PROMPT },
+            { role: "system", content: fullSystemPrompt },
             ...chatMessages,
             { role: "user", content: chatMessage },
           ],
@@ -335,7 +444,9 @@ serve(async (req) => {
 
     await supabase.from("assignments").update({ status: "grading" }).eq("id", assignmentId);
 
-    let systemContent = GRADING_SYSTEM_PROMPT;
+    // Build grading prompt with teacher context for student history awareness
+    const teacherContext = await buildTeacherContext(supabase, user.id);
+    let systemContent = GRADING_SYSTEM_PROMPT + teacherContext;
 
     if (rubricCriteria && rubricCriteria.length > 0) {
       const rubricText = rubricCriteria.map((c: any, i: number) => {
@@ -353,7 +464,7 @@ serve(async (req) => {
     if (assignment.text_content) textPrompt += `\n\nStudent's Answer:\n${assignment.text_content}`;
     contentParts.push({ type: "text", text: textPrompt });
 
-    // Process uploaded files (images AND PDFs) — download from storage, convert to base64 data URIs
+    // Process uploaded files (images AND PDFs)
     if (assignment.image_urls && assignment.image_urls.length > 0) {
       for (const imageUrl of assignment.image_urls) {
         const path = imageUrl.replace(/^.*\/assignments\//, "");
@@ -372,7 +483,6 @@ serve(async (req) => {
       { role: "user", content: contentParts },
     ];
 
-    // Use gemini-2.5-pro for grading (better OCR + reasoning)
     const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
@@ -422,7 +532,6 @@ serve(async (req) => {
 
     await supabase.from("assignments").update({ status: "completed" }).eq("id", assignmentId);
 
-    // Merge extracted student info and per-question scores into the response
     const responseResult = {
       ...gradingResult,
       student_name: result.student_name || gradingResult.student_name || null,
