@@ -309,21 +309,48 @@ serve(async (req) => {
 
     // ─── DEMO MODE ───
     if (body.demoMode) {
-      const { rubric, studentAnswer } = body;
-      if (!rubric || !studentAnswer) throw new Error("rubric and studentAnswer are required for demo mode");
+      const { rubric, studentAnswer, imageDataUri, mode, lessonRequest } = body;
+      const demoMode = mode === "lesson" ? "lesson" : "grade";
+
+      let aiBody: any;
+      if (demoMode === "lesson") {
+        if (!lessonRequest || typeof lessonRequest !== "string" || lessonRequest.trim().length < 3) {
+          throw new Error("lessonRequest is required for lesson mode");
+        }
+        aiBody = {
+          model: "google/gemini-2.5-flash",
+          messages: [
+            { role: "system", content: `You are Rydpen AI, an expert educational lesson planner made by Rydpen. Create a concise, ready-to-use lesson plan in clean Markdown with sections: Objective, Materials, Activities (3 bullets), Assessment, and 1 Tip. Keep it under 220 words.\n${RYDPEN_BOUNDARY}` },
+            { role: "user", content: `Create a lesson plan for: ${lessonRequest.trim().slice(0, 500)}` },
+          ],
+        };
+      } else {
+        // grade mode — accept text answer and/or a single image
+        const hasImage = typeof imageDataUri === "string" && imageDataUri.startsWith("data:image/");
+        const hasAnswer = typeof studentAnswer === "string" && studentAnswer.trim().length > 0;
+        if (!rubric || (!hasAnswer && !hasImage)) {
+          throw new Error("rubric plus studentAnswer or imageDataUri are required for demo grading");
+        }
+        const userContent: any[] = [
+          { type: "text", text: `Rubric / Instructions:\n${rubric}\n\n${hasAnswer ? `Student Answer (typed):\n${studentAnswer}` : "Student answer is in the attached image — perform OCR and grade it."}` },
+        ];
+        if (hasImage) userContent.push({ type: "image_url", image_url: { url: imageDataUri } });
+
+        aiBody = {
+          model: "google/gemini-2.5-flash",
+          messages: [
+            { role: "system", content: `You are Rydpen AI, an expert educational grading assistant made by Rydpen. Grade the student's answer using the provided rubric. If an image is attached, perform OCR first then grade. Use the submit_grading_result tool.\n${RYDPEN_BOUNDARY}` },
+            { role: "user", content: userContent },
+          ],
+          tools: [DEMO_GRADING_TOOL],
+          tool_choice: { type: "function", function: { name: "submit_grading_result" } },
+        };
+      }
 
       const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "google/gemini-2.5-flash",
-          messages: [
-            { role: "system", content: `You are Rydpen AI, an expert educational grading assistant. Grade the student's answer using the provided rubric. Use the submit_grading_result tool.\n${RYDPEN_BOUNDARY}` },
-            { role: "user", content: `Rubric: ${rubric}\n\nStudent Answer: ${studentAnswer}` },
-          ],
-          tools: [DEMO_GRADING_TOOL],
-          tool_choice: { type: "function", function: { name: "submit_grading_result" } },
-        }),
+        body: JSON.stringify(aiBody),
       });
 
       if (!aiResponse.ok) {
@@ -333,7 +360,14 @@ serve(async (req) => {
         throw new Error(`AI error: ${status}`);
       }
 
-      return new Response(JSON.stringify(parseAiResult(await aiResponse.json())), {
+      const aiJson = await aiResponse.json();
+      if (demoMode === "lesson") {
+        const content = aiJson.choices?.[0]?.message?.content || "Sorry, I couldn't generate a plan.";
+        return new Response(JSON.stringify({ mode: "lesson", lesson: content }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ mode: "grade", ...parseAiResult(aiJson) }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
