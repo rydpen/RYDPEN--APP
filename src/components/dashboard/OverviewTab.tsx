@@ -6,8 +6,11 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, BarChart, Bar } from "recharts";
+import { XAxis, YAxis, CartesianGrid, BarChart, Bar } from "recharts";
 import type { GradingRow } from "./types";
+import IPhoneStackedChart from "./iPhoneStackedChart";
+import ClassPerformancePie from "./ClassPerformancePie";
+import ClassHealthMap from "./ClassHealthMap";
 
 const chartConfig: ChartConfig = {
   score: { label: "Avg Score", color: "hsl(210, 60%, 55%)" },
