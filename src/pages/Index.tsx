@@ -249,19 +249,9 @@ const Index = () => {
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map((t, i) => (
-              <ScrollReveal key={t.name} delay={i * 0.1}>
-                <div className="glass-card rounded-2xl p-6 h-full flex flex-col">
-                  <p className="text-foreground text-sm leading-relaxed flex-1 mb-6">"{t.quote}"</p>
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{t.name}</p>
-                    <p className="text-xs text-muted-foreground">{t.role}</p>
-                  </div>
-                </div>
-              </ScrollReveal>
-            ))}
-          </div>
+          <ScrollReveal>
+            <TestimonialsShowcase />
+          </ScrollReveal>
         </div>
       </section>
 
