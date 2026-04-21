@@ -164,34 +164,6 @@ const Index = () => {
       <HowItWorksSection />
 
       {/* Impact / Problem */}
-        <div className="container mx-auto px-6">
-          <ScrollReveal>
-            <div className="text-center mb-16">
-              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">How It Works</p>
-              <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
-                Three steps to better grading
-              </h2>
-            </div>
-          </ScrollReveal>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
-            {steps.map((s, i) => (
-              <ScrollReveal key={s.title} delay={i * 0.15}>
-                <div className="text-center group">
-                  <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mx-auto mb-5 group-hover:bg-white/10 transition-colors">
-                    <s.icon size={28} className="text-foreground" />
-                  </div>
-                  <span className="text-xs font-bold text-muted-foreground tracking-widest">{s.step}</span>
-                  <h3 className="text-xl font-bold text-foreground mt-1 mb-2">{s.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{s.desc}</p>
-                </div>
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Impact / Problem */}
       <section className="py-24">
         <div className="container mx-auto px-6">
           <div className="grid md:grid-cols-2 gap-16 items-center">
