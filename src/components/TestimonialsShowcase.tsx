@@ -1,6 +1,13 @@
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Quote } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  useReducedMotion,
+} from "framer-motion";
+import { Quote, MapPin } from "lucide-react";
 import portrait1 from "@/assets/portrait-1.png";
 import portrait2 from "@/assets/portrait-2.png";
 import portrait3 from "@/assets/portrait-3.png";
@@ -8,16 +15,18 @@ import portrait3 from "@/assets/portrait-3.png";
 const testimonials = [
   {
     img: portrait1,
-    name: "Dr. Kwame A.",
-    role: "University Lecturer, Accra",
+    name: "Dr. James O.",
+    role: "University Lecturer",
+    location: "Kampala, Uganda",
     quote:
       "The handwriting recognition is remarkably accurate. My students love the instant, detailed feedback — and I've reclaimed my evenings.",
     accent: "from-primary/20 to-transparent",
   },
   {
     img: portrait2,
-    name: "Sarah M.",
-    role: "Secondary School Teacher, Nairobi",
+    name: "Sarah Wambua",
+    role: "Secondary School Teacher",
+    location: "Mombasa, Kenya",
     quote:
       "Rydpen cut my grading time by 80%. I can finally focus on actually teaching, not drowning in stacks of papers every weekend.",
     accent: "from-accent/30 to-transparent",
@@ -25,7 +34,8 @@ const testimonials = [
   {
     img: portrait3,
     name: "Amina B.",
-    role: "Primary School Teacher, Lagos",
+    role: "Primary School Teacher",
+    location: "Nairobi, Kenya",
     quote:
       "With 60 students per class, Rydpen is the only way I can give each child the personalized attention they deserve.",
     accent: "from-secondary/40 to-transparent",
@@ -34,10 +44,61 @@ const testimonials = [
 
 const TestimonialsShowcase = () => {
   const [active, setActive] = useState(1);
+  const [paused, setPaused] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
   const current = testimonials[active];
 
+  // Tilt motion for active portrait
+  const mx = useMotionValue(0.5);
+  const my = useMotionValue(0.5);
+  const rotateX = useSpring(useTransform(my, [0, 1], [10, -10]), { stiffness: 200, damping: 18 });
+  const rotateY = useSpring(useTransform(mx, [0, 1], [-10, 10]), { stiffness: 200, damping: 18 });
+
+  const handleTilt = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (reduce) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    mx.set((e.clientX - r.left) / r.width);
+    my.set((e.clientY - r.top) / r.height);
+  };
+  const resetTilt = () => {
+    mx.set(0.5);
+    my.set(0.5);
+  };
+
+  // Auto-advance
+  useEffect(() => {
+    if (paused || reduce) return;
+    const id = setInterval(() => {
+      setActive((a) => (a + 1) % testimonials.length);
+    }, 6000);
+    return () => clearInterval(id);
+  }, [paused, reduce]);
+
+  // Keyboard navigation
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setActive((a) => (a + 1) % testimonials.length);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setActive((a) => (a - 1 + testimonials.length) % testimonials.length);
+    }
+  };
+
   return (
-    <div className="relative">
+    <div
+      ref={containerRef}
+      tabIndex={0}
+      role="region"
+      aria-label="Testimonials"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      onKeyDown={onKeyDown}
+      className="relative outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-2xl"
+    >
       {/* Ambient glow that shifts with selection */}
       <AnimatePresence mode="wait">
         <motion.div
@@ -52,7 +113,10 @@ const TestimonialsShowcase = () => {
 
       <div className="grid lg:grid-cols-[1fr_1.2fr] gap-12 lg:gap-16 items-center">
         {/* Portrait stack */}
-        <div className="relative h-[420px] sm:h-[480px] mx-auto w-full max-w-md">
+        <div
+          className="relative h-[420px] sm:h-[480px] mx-auto w-full max-w-md"
+          style={{ perspective: 1000 }}
+        >
           {testimonials.map((t, i) => {
             const isActive = i === active;
             const offset = i - active;
@@ -60,9 +124,9 @@ const TestimonialsShowcase = () => {
               <motion.button
                 key={t.name}
                 onClick={() => setActive(i)}
-                onMouseEnter={() => setActive(i)}
+                onMouseEnter={() => !isActive && setActive(i)}
                 aria-label={`Show testimonial from ${t.name}`}
-                className="absolute inset-0 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full"
+                className="absolute inset-0 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full cursor-pointer"
                 animate={{
                   scale: isActive ? 1 : 0.55,
                   x: offset * 110,
@@ -72,9 +136,28 @@ const TestimonialsShowcase = () => {
                   filter: isActive ? "blur(0px)" : "blur(1px)",
                 }}
                 transition={{ type: "spring", stiffness: 180, damping: 22 }}
-                whileHover={!isActive ? { scale: 0.62, opacity: 0.85 } : {}}
+                whileHover={!isActive ? { scale: 0.65, opacity: 1, filter: "blur(0px) brightness(1.15)" } : {}}
               >
-                <div className="relative w-64 h-64 sm:w-80 sm:h-80">
+                <motion.div
+                  className="relative w-64 h-64 sm:w-80 sm:h-80"
+                  onMouseMove={isActive ? handleTilt : undefined}
+                  onMouseLeave={isActive ? resetTilt : undefined}
+                  style={
+                    isActive && !reduce
+                      ? { rotateX, rotateY, transformPerspective: 1000 }
+                      : undefined
+                  }
+                  animate={
+                    isActive && !reduce
+                      ? { y: [0, -6, 0, 6, 0] }
+                      : { y: 0 }
+                  }
+                  transition={
+                    isActive && !reduce
+                      ? { duration: 5, repeat: Infinity, ease: "easeInOut" }
+                      : undefined
+                  }
+                >
                   {isActive && (
                     <motion.span
                       layoutId="portrait-ring"
@@ -88,7 +171,7 @@ const TestimonialsShowcase = () => {
                     className="w-full h-full object-cover rounded-full select-none pointer-events-none"
                     draggable={false}
                   />
-                </div>
+                </motion.div>
               </motion.button>
             );
           })}
@@ -114,6 +197,15 @@ const TestimonialsShowcase = () => {
                 <div className="text-right">
                   <p className="text-base font-semibold text-foreground">{current.name}</p>
                   <p className="text-sm text-muted-foreground">{current.role}</p>
+                  <motion.span
+                    initial={{ opacity: 0, x: 8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.15, duration: 0.4 }}
+                    className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground/80"
+                  >
+                    <MapPin size={12} className="text-primary/70" />
+                    {current.location}
+                  </motion.span>
                 </div>
               </div>
             </motion.div>
