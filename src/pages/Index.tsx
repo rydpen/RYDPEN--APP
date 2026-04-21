@@ -232,8 +232,17 @@ const Index = () => {
       <section className="py-24">
         <div className="container mx-auto px-6">
           <ScrollReveal>
-            <div className="glass-card rounded-3xl p-10 md:p-16 text-center relative overflow-hidden">
+            <div className="glass-card rounded-3xl p-10 md:p-16 text-center relative overflow-hidden group">
               <div className="absolute inset-0 bg-gradient-to-br from-white/[0.03] to-transparent" />
+              {/* Slow shimmer sweep */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 -inset-x-1/2 motion-safe:animate-shimmer-sweep"
+                style={{
+                  background:
+                    "linear-gradient(110deg, transparent 35%, hsl(var(--foreground) / 0.06) 50%, transparent 65%)",
+                }}
+              />
               <div className="relative z-10">
                 <h2 className="text-3xl md:text-5xl font-extrabold text-foreground mb-4">
                   Join the future of education
@@ -244,13 +253,24 @@ const Index = () => {
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                   <Link
                     to="/contact"
-                    className="px-8 py-3.5 rounded-lg cta-solid font-semibold text-sm hover:opacity-90 transition-all inline-flex items-center gap-2"
+                    className="group relative overflow-hidden px-8 py-3.5 rounded-lg cta-solid font-semibold text-sm hover:opacity-90 transition-all inline-flex items-center gap-2"
                   >
-                    Get Started Free <ArrowRight size={16} />
+                    <span className="relative z-10 inline-flex items-center gap-2">
+                      Get Started Free
+                      <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-1" />
+                    </span>
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-button-shine"
+                      style={{
+                        background:
+                          "linear-gradient(90deg, transparent, hsl(var(--primary-foreground) / 0.35), transparent)",
+                      }}
+                    />
                   </Link>
                   <Link
                     to="/contact"
-                    className="px-8 py-3.5 rounded-lg cta-outline font-semibold text-sm hover:bg-white/20 transition-all"
+                    className="px-8 py-3.5 rounded-lg cta-outline font-semibold text-sm hover:bg-white/20 transition-all hover:-translate-y-0.5"
                   >
                     Book a Demo
                   </Link>
@@ -261,6 +281,64 @@ const Index = () => {
         </div>
       </section>
     </div>
+  );
+};
+
+const HowItWorksSection = () => {
+  const sectionRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start 80%", "end 60%"],
+  });
+  const lineScale = useTransform(scrollYProgress, [0, 1], [0, 1]);
+
+  return (
+    <section ref={sectionRef} className="py-24 border-y border-border/30">
+      <div className="container mx-auto px-6">
+        <ScrollReveal>
+          <div className="text-center mb-16">
+            <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">How It Works</p>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
+              Three steps to better grading
+            </h2>
+          </div>
+        </ScrollReveal>
+
+        <div className="relative max-w-4xl mx-auto">
+          {/* Animated connector line — desktop only */}
+          <div
+            aria-hidden
+            className="hidden md:block absolute top-8 left-[16.66%] right-[16.66%] h-px bg-border/60 origin-left overflow-hidden"
+          >
+            <motion.div
+              className="h-full w-full bg-foreground/40"
+              style={{ scaleX: lineScale, transformOrigin: "left" }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
+            {steps.map((s, i) => (
+              <ScrollReveal key={s.title} delay={i * 0.15}>
+                <div className="text-center group">
+                  <motion.div
+                    whileHover={{ scale: 1.06 }}
+                    transition={{ type: "spring", stiffness: 280, damping: 18 }}
+                    className="relative w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mx-auto mb-5 group-hover:bg-white/10 transition-colors ring-0 group-hover:ring-2 ring-foreground/20"
+                  >
+                    <s.icon size={28} className="text-foreground transition-transform duration-300 group-hover:scale-110" />
+                  </motion.div>
+                  <span className="text-xs font-bold text-muted-foreground tracking-widest transition-colors group-hover:text-foreground">
+                    {s.step}
+                  </span>
+                  <h3 className="text-xl font-bold text-foreground mt-1 mb-2">{s.title}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{s.desc}</p>
+                </div>
+              </ScrollReveal>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 };
 
