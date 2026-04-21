@@ -7,6 +7,7 @@ import ScrollReveal from "@/components/ScrollReveal";
 import HeroDemo from "@/components/HeroDemo";
 import RotatingWords from "@/components/RotatingWords";
 import TestimonialsShowcase from "@/components/TestimonialsShowcase";
+import FeatureCard from "@/components/FeatureCard";
 import { motion, useScroll, useTransform } from "framer-motion";
 
 const features = [
