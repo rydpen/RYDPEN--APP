@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Mail, Lock, User, ArrowRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -7,17 +7,31 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import ScrollReveal from "@/components/ScrollReveal";
+import { z } from "zod";
 
 const Auth = () => {
   const { user, loading } = useAuth();
   const { toast } = useToast();
   const [isSignUp, setIsSignUp] = useState(false);
-  const [isMagicLink, setIsMagicLink] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+
+  const authSchema = useMemo(
+    () =>
+      z.object({
+        email: z.string().trim().email("Enter a valid email address").max(255, "Email is too long"),
+        password: z
+          .string()
+          .trim()
+          .min(6, "Password must be at least 6 characters")
+          .max(72, "Password is too long"),
+        fullName: z.string().trim().max(100, "Full name is too long").optional(),
+      }),
+    []
+  );
 
   if (loading) return null;
   if (user) return <Navigate to="/dashboard" replace />;
@@ -28,30 +42,47 @@ const Auth = () => {
     setErrorMsg("");
 
     try {
-      if (isMagicLink) {
-        const { error } = await supabase.auth.signInWithOtp({
-          email,
-          options: { emailRedirectTo: window.location.origin },
-        });
-        if (error) throw error;
-        toast({ title: "Check your email", description: "We sent you a magic link to sign in." });
-      } else if (isSignUp) {
+      const parsed = authSchema.safeParse({
+        email,
+        password,
+        fullName: fullName || undefined,
+      });
+
+      if (!parsed.success) {
+        throw new Error(parsed.error.issues[0]?.message || "Please check your details and try again.");
+      }
+
+      if (isSignUp) {
+        if (!fullName.trim()) {
+          throw new Error("Enter your full name to create your account.");
+        }
+
         const { error } = await supabase.auth.signUp({
-          email,
-          password,
+          email: parsed.data.email,
+          password: parsed.data.password,
           options: {
             emailRedirectTo: window.location.origin,
-            data: { full_name: fullName },
+            data: { full_name: fullName.trim() },
           },
         });
         if (error) throw error;
-        toast({ title: "Account created!", description: "Check your email to verify your account." });
+        toast({ title: "Account created", description: "You can sign in right away." });
+        setIsSignUp(false);
+        setPassword("");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email: parsed.data.email,
+          password: parsed.data.password,
+        });
         if (error) throw error;
       }
     } catch (error: any) {
-      setErrorMsg(error.message || "Something went wrong. Please try again.");
+      const message = error?.message || "Something went wrong. Please try again.";
+      if (message.toLowerCase().includes("invalid login credentials")) {
+        setErrorMsg("Email or password is incorrect. Please check and try again.");
+      } else {
+        setErrorMsg(message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -71,7 +102,7 @@ const Auth = () => {
 
           <div className="glass-card rounded-2xl p-8 space-y-6">
             <form onSubmit={handleEmailAuth} className="space-y-4">
-              {isSignUp && !isMagicLink && (
+              {isSignUp && (
                 <div className="relative">
                   <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -95,23 +126,36 @@ const Auth = () => {
                 />
               </div>
 
-              {!isMagicLink && (
-                <div className="relative">
-                  <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    required
-                    type="password"
-                    placeholder="Password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10 bg-white/5 border-white/10"
-                    minLength={6}
-                  />
-                </div>
-              )}
+              <div className="relative">
+                <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  required
+                  type="password"
+                  placeholder={isSignUp ? "Create a password" : "Password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="pl-10 bg-white/5 border-white/10"
+                  minLength={6}
+                />
+              </div>
 
               {errorMsg && (
-                <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{errorMsg}</p>
+                <div className="space-y-2">
+                  <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{errorMsg}</p>
+                  {!isSignUp && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setErrorMsg("");
+                        setPassword("");
+                      }}
+                      className="w-full rounded-xl"
+                    >
+                      Retry sign in
+                    </Button>
+                  )}
+                </div>
               )}
 
               <Button
@@ -119,27 +163,19 @@ const Auth = () => {
                 disabled={submitting}
                 className="w-full rounded-xl cta-solid font-semibold"
               >
-                {submitting
-                  ? "Please wait..."
-                  : isMagicLink
-                  ? "Send Magic Link"
-                  : isSignUp
-                  ? "Create Account"
-                  : "Sign In"}
+                {submitting ? "Please wait..." : isSignUp ? "Create Account" : "Sign In"}
                 <ArrowRight size={16} />
               </Button>
             </form>
 
             <div className="text-center space-y-2">
-              <button
-                onClick={() => { setIsMagicLink(!isMagicLink); setErrorMsg(""); }}
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {isMagicLink ? "Use password instead" : "Sign in with magic link"}
-              </button>
               <div>
                 <button
-                  onClick={() => { setIsSignUp(!isSignUp); setIsMagicLink(false); setErrorMsg(""); }}
+                  onClick={() => {
+                    setIsSignUp(!isSignUp);
+                    setErrorMsg("");
+                    setPassword("");
+                  }}
                   className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {isSignUp ? "Already have an account? Sign in" : "Don't have an account? Sign up"}
