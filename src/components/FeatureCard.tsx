@@ -18,8 +18,9 @@ const FeatureCard = ({ icon: Icon, title, desc }: FeatureCardProps) => {
   const rotateX = useSpring(useTransform(my, [0, 1], [6, -6]), { stiffness: 200, damping: 20 });
   const rotateY = useSpring(useTransform(mx, [0, 1], [-6, 6]), { stiffness: 200, damping: 20 });
 
-  const spotlightX = useTransform(mx, (v) => `${v * 100}%`);
-  const spotlightY = useTransform(my, (v) => `${v * 100}%`);
+  const background = useTransform([mx, my] as never, ([x, y]: [number, number]) =>
+    `radial-gradient(240px circle at ${x * 100}% ${y * 100}%, hsl(var(--foreground) / 0.10), transparent 65%)`
+  );
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (reduce || !ref.current) return;
@@ -45,20 +46,7 @@ const FeatureCard = ({ icon: Icon, title, desc }: FeatureCardProps) => {
       <motion.div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        style={{
-          background: `radial-gradient(220px circle at ${spotlightX.get()} ${spotlightY.get()}, hsl(var(--foreground) / 0.08), transparent 70%)`,
-        }}
-      />
-      <motion.div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        style={{
-          background: useTransform(
-            [spotlightX, spotlightY] as never,
-            ([x, y]: [string, string]) =>
-              `radial-gradient(240px circle at ${x} ${y}, hsl(var(--foreground) / 0.10), transparent 65%)`
-          ),
-        }}
+        style={{ background }}
       />
 
       <div className="relative">
