@@ -6,6 +6,7 @@ import AnimatedCounter from "@/components/AnimatedCounter";
 import ScrollReveal from "@/components/ScrollReveal";
 import HeroDemo from "@/components/HeroDemo";
 import RotatingWords from "@/components/RotatingWords";
+import TestimonialsShowcase from "@/components/TestimonialsShowcase";
 import { motion, useScroll, useTransform } from "framer-motion";
 
 const features = [
@@ -21,12 +22,6 @@ const steps = [
   { icon: Upload, step: "01", title: "Upload", desc: "Scan or photograph assignments using any device." },
   { icon: Brain, step: "02", title: "AI Grades", desc: "Computer vision processes handwriting and content instantly." },
   { icon: MessageSquare, step: "03", title: "Feedback Delivered", desc: "Students receive detailed, personalized feedback." },
-];
-
-const testimonials = [
-  { name: "Sarah M.", role: "Secondary School Teacher, Nairobi", quote: "Rydpen cut my grading time by 80%. I can finally focus on actually teaching my students." },
-  { name: "Dr. Kwame A.", role: "University Lecturer, Accra", quote: "The handwriting recognition is remarkably accurate. My students love the instant feedback." },
-  { name: "Amina B.", role: "Primary School Teacher, Lagos", quote: "With 60 students per class, Rydpen is the only way I can give each child personalized attention." },
 ];
 
 const stats = [
@@ -254,19 +249,9 @@ const Index = () => {
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map((t, i) => (
-              <ScrollReveal key={t.name} delay={i * 0.1}>
-                <div className="glass-card rounded-2xl p-6 h-full flex flex-col">
-                  <p className="text-foreground text-sm leading-relaxed flex-1 mb-6">"{t.quote}"</p>
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{t.name}</p>
-                    <p className="text-xs text-muted-foreground">{t.role}</p>
-                  </div>
-                </div>
-              </ScrollReveal>
-            ))}
-          </div>
+          <ScrollReveal>
+            <TestimonialsShowcase />
+          </ScrollReveal>
         </div>
       </section>
 
