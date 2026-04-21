@@ -161,7 +161,9 @@ const Index = () => {
       </section>
 
       {/* How It Works */}
-      <section className="py-24 border-y border-border/30">
+      <HowItWorksSection />
+
+      {/* Impact / Problem */}
         <div className="container mx-auto px-6">
           <ScrollReveal>
             <div className="text-center mb-16">
