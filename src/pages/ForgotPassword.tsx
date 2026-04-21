@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Mail, ArrowRight, ArrowLeft } from "lucide-react";
 import { z } from "zod";
@@ -16,6 +16,11 @@ const ForgotPassword = () => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const emailRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    emailRef.current?.focus();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,12 +63,15 @@ const ForgotPassword = () => {
               <div className="relative">
                 <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  ref={emailRef}
                   required
                   type="email"
                   placeholder="Email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-10 bg-white/5 border-white/10"
+                  disabled={submitting || !!successMsg}
+                  autoFocus
                 />
               </div>
 
@@ -74,8 +82,12 @@ const ForgotPassword = () => {
                 <p className="text-sm text-foreground bg-primary/10 rounded-lg px-3 py-2">{successMsg}</p>
               )}
 
-              <Button type="submit" disabled={submitting} className="w-full rounded-xl cta-solid font-semibold">
-                {submitting ? "Sending..." : "Send reset link"}
+              <Button
+                type="submit"
+                disabled={submitting || !!successMsg || !email}
+                className="w-full rounded-xl cta-solid font-semibold"
+              >
+                {submitting ? "Sending..." : successMsg ? "Sent" : "Send reset link"}
                 <ArrowRight size={16} />
               </Button>
             </form>
