@@ -134,54 +134,16 @@ export default function OverviewTab({ results }: Props) {
         ))}
       </div>
 
-      {/* Charts row */}
+      {/* iPhone-style stacked chart + pie */}
       <div className="grid lg:grid-cols-3 gap-4">
-        {/* Score trend */}
-        <div className="lg:col-span-2 rounded-xl border border-border bg-card p-5">
-          <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-            <TrendingUp size={14} /> Score Trend
-          </h3>
-          {trendData.length > 0 ? (
-            <ChartContainer config={chartConfig} className="h-[240px] w-full">
-              <LineChart data={trendData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="week" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }} />
-                <YAxis domain={[0, 100]} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <Line type="monotone" dataKey="score" stroke="var(--color-score)" strokeWidth={2} dot={{ r: 3, fill: "var(--color-score)" }} />
-              </LineChart>
-            </ChartContainer>
-          ) : (
-            <p className="text-muted-foreground text-sm py-16 text-center">No data yet</p>
-          )}
+        <div className="lg:col-span-2">
+          <IPhoneStackedChart results={results} />
         </div>
-
-        {/* Grade distribution */}
-        <div className="rounded-xl border border-border bg-card p-5">
-          <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Award size={14} /> Grade Distribution
-          </h3>
-          <div className="space-y-3">
-            {gradeDistribution.map((g) => {
-              const pct = Math.round((g.count / stats.total) * 100);
-              return (
-                <div key={g.grade}>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="font-semibold text-foreground">{g.grade}</span>
-                    <span className="text-muted-foreground">{g.count} ({pct}%)</span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                    <div className="h-full rounded-full bg-primary/60 transition-all duration-500" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-            {gradeDistribution.length === 0 && (
-              <p className="text-muted-foreground text-sm py-8 text-center">No grades yet</p>
-            )}
-          </div>
-        </div>
+        <ClassPerformancePie results={results} />
       </div>
+
+      {/* Class health map */}
+      <ClassHealthMap results={results} />
 
       {/* Subject performance */}
       {subjectData.length > 0 && (
