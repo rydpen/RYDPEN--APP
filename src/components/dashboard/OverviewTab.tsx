@@ -55,27 +55,6 @@ export default function OverviewTab({ results }: Props) {
     return { avg, highest, total: results.length, uniqueStudents, uniqueSubjects, timeSavedHrs, weekDelta, thisWeekAvg };
   }, [results]);
 
-  const trendData = useMemo(() => {
-    if (!results.length) return [];
-    const weeks: Record<string, { total: number; count: number }> = {};
-    results.forEach((r) => {
-      const d = new Date(r.created_at);
-      const weekStart = new Date(d);
-      weekStart.setDate(d.getDate() - d.getDay());
-      const key = weekStart.toISOString().slice(0, 10);
-      if (!weeks[key]) weeks[key] = { total: 0, count: 0 };
-      weeks[key].count++;
-      weeks[key].total += r.overall_score ?? 0;
-    });
-    return Object.entries(weeks)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([week, v]) => ({
-        week: new Date(week).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-        score: Math.round(v.total / v.count),
-        count: v.count,
-      }));
-  }, [results]);
-
   const subjectData = useMemo(() => {
     const map: Record<string, { total: number; count: number }> = {};
     results.forEach((r) => {
@@ -87,17 +66,6 @@ export default function OverviewTab({ results }: Props) {
     return Object.entries(map)
       .map(([subject, v]) => ({ subject, score: Math.round(v.total / v.count), count: v.count }))
       .sort((a, b) => b.score - a.score);
-  }, [results]);
-
-  const gradeDistribution = useMemo(() => {
-    const map: Record<string, number> = {};
-    results.forEach((r) => {
-      const g = r.grade || "N/A";
-      map[g] = (map[g] || 0) + 1;
-    });
-    return Object.entries(map)
-      .map(([grade, count]) => ({ grade, count }))
-      .sort((a, b) => b.count - a.count);
   }, [results]);
 
   const kpis = [
