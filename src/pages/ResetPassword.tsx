@@ -76,6 +76,7 @@ const ResetPassword = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || successMsg) return;
     setErrorMsg("");
     setSuccessMsg("");
     const parsed = schema.safeParse({ password, confirm });
@@ -84,14 +85,22 @@ const ResetPassword = () => {
       return;
     }
     setSubmitting(true);
+    // Safety timeout so the UI never gets stuck if the request hangs
+    const timeoutId = setTimeout(() => {
+      setErrorMsg("This is taking longer than expected. Please try again.");
+      setSubmitting(false);
+    }, 15000);
     try {
       const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+      clearTimeout(timeoutId);
       if (error) throw error;
-      setSuccessMsg("Password updated. Redirecting to your dashboard...");
-      setTimeout(() => navigate("/dashboard", { replace: true }), 1200);
+      // Sign the user out so they re-authenticate with the new password
+      await supabase.auth.signOut();
+      setSuccessMsg("Password updated! Redirecting to sign in...");
+      setTimeout(() => navigate("/auth", { replace: true }), 1500);
     } catch (error: any) {
+      clearTimeout(timeoutId);
       setErrorMsg(error?.message || "Couldn't update your password. Please try again.");
-    } finally {
       setSubmitting(false);
     }
   };
