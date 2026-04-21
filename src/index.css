@@ -126,3 +126,20 @@
     color: hsl(var(--foreground));
   }
 }
+
+@layer utilities {
+  @keyframes shimmer-sweep {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+  .animate-shimmer-sweep {
+    animation: shimmer-sweep 6s linear infinite;
+  }
+  @keyframes button-shine {
+    0% { transform: translateX(-120%) skewX(-20deg); }
+    100% { transform: translateX(220%) skewX(-20deg); }
+  }
+  .group:hover .animate-button-shine {
+    animation: button-shine 0.9s ease-out;
+  }
+}
