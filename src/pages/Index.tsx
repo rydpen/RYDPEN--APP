@@ -149,13 +149,7 @@ const Index = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {features.map((f, i) => (
               <ScrollReveal key={f.title} delay={i * 0.1}>
-                <div className="glass-card rounded-2xl p-6 h-full group hover:border-white/10 transition-all duration-300 hover:-translate-y-1">
-                  <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mb-4 group-hover:bg-white/10 transition-colors">
-                    <f.icon size={22} className="text-foreground" />
-                  </div>
-                  <h3 className="text-lg font-semibold text-foreground mb-2">{f.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
-                </div>
+                <FeatureCard icon={f.icon} title={f.title} desc={f.desc} />
               </ScrollReveal>
             ))}
           </div>
