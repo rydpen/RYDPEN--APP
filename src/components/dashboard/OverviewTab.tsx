@@ -6,8 +6,11 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, BarChart, Bar } from "recharts";
+import { XAxis, YAxis, CartesianGrid, BarChart, Bar } from "recharts";
 import type { GradingRow } from "./types";
+import IPhoneStackedChart from "./iPhoneStackedChart";
+import ClassPerformancePie from "./ClassPerformancePie";
+import ClassHealthMap from "./ClassHealthMap";
 
 const chartConfig: ChartConfig = {
   score: { label: "Avg Score", color: "hsl(210, 60%, 55%)" },
@@ -52,27 +55,6 @@ export default function OverviewTab({ results }: Props) {
     return { avg, highest, total: results.length, uniqueStudents, uniqueSubjects, timeSavedHrs, weekDelta, thisWeekAvg };
   }, [results]);
 
-  const trendData = useMemo(() => {
-    if (!results.length) return [];
-    const weeks: Record<string, { total: number; count: number }> = {};
-    results.forEach((r) => {
-      const d = new Date(r.created_at);
-      const weekStart = new Date(d);
-      weekStart.setDate(d.getDate() - d.getDay());
-      const key = weekStart.toISOString().slice(0, 10);
-      if (!weeks[key]) weeks[key] = { total: 0, count: 0 };
-      weeks[key].count++;
-      weeks[key].total += r.overall_score ?? 0;
-    });
-    return Object.entries(weeks)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([week, v]) => ({
-        week: new Date(week).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-        score: Math.round(v.total / v.count),
-        count: v.count,
-      }));
-  }, [results]);
-
   const subjectData = useMemo(() => {
     const map: Record<string, { total: number; count: number }> = {};
     results.forEach((r) => {
@@ -84,17 +66,6 @@ export default function OverviewTab({ results }: Props) {
     return Object.entries(map)
       .map(([subject, v]) => ({ subject, score: Math.round(v.total / v.count), count: v.count }))
       .sort((a, b) => b.score - a.score);
-  }, [results]);
-
-  const gradeDistribution = useMemo(() => {
-    const map: Record<string, number> = {};
-    results.forEach((r) => {
-      const g = r.grade || "N/A";
-      map[g] = (map[g] || 0) + 1;
-    });
-    return Object.entries(map)
-      .map(([grade, count]) => ({ grade, count }))
-      .sort((a, b) => b.count - a.count);
   }, [results]);
 
   const kpis = [
@@ -131,54 +102,16 @@ export default function OverviewTab({ results }: Props) {
         ))}
       </div>
 
-      {/* Charts row */}
+      {/* iPhone-style stacked chart + pie */}
       <div className="grid lg:grid-cols-3 gap-4">
-        {/* Score trend */}
-        <div className="lg:col-span-2 rounded-xl border border-border bg-card p-5">
-          <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-            <TrendingUp size={14} /> Score Trend
-          </h3>
-          {trendData.length > 0 ? (
-            <ChartContainer config={chartConfig} className="h-[240px] w-full">
-              <LineChart data={trendData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="week" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }} />
-                <YAxis domain={[0, 100]} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <Line type="monotone" dataKey="score" stroke="var(--color-score)" strokeWidth={2} dot={{ r: 3, fill: "var(--color-score)" }} />
-              </LineChart>
-            </ChartContainer>
-          ) : (
-            <p className="text-muted-foreground text-sm py-16 text-center">No data yet</p>
-          )}
+        <div className="lg:col-span-2">
+          <IPhoneStackedChart results={results} />
         </div>
-
-        {/* Grade distribution */}
-        <div className="rounded-xl border border-border bg-card p-5">
-          <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Award size={14} /> Grade Distribution
-          </h3>
-          <div className="space-y-3">
-            {gradeDistribution.map((g) => {
-              const pct = Math.round((g.count / stats.total) * 100);
-              return (
-                <div key={g.grade}>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="font-semibold text-foreground">{g.grade}</span>
-                    <span className="text-muted-foreground">{g.count} ({pct}%)</span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                    <div className="h-full rounded-full bg-primary/60 transition-all duration-500" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-            {gradeDistribution.length === 0 && (
-              <p className="text-muted-foreground text-sm py-8 text-center">No grades yet</p>
-            )}
-          </div>
-        </div>
+        <ClassPerformancePie results={results} />
       </div>
+
+      {/* Class health map */}
+      <ClassHealthMap results={results} />
 
       {/* Subject performance */}
       {subjectData.length > 0 && (

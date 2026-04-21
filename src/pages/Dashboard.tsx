@@ -9,6 +9,8 @@ import OverviewTab from "@/components/dashboard/OverviewTab";
 import StudentsTab from "@/components/dashboard/StudentsTab";
 import ReportsTab from "@/components/dashboard/ReportsTab";
 import DateRangeFilter, { type DateRange } from "@/components/dashboard/DateRangeFilter";
+import TodaysActionItems from "@/components/dashboard/TodaysActionItems";
+import AiClassAnalyst from "@/components/dashboard/AiClassAnalyst";
 import type { GradingRow } from "@/components/dashboard/types";
 import { useMemo } from "react";
 
@@ -93,6 +95,9 @@ const Dashboard = () => {
           </div>
         </div>
 
+        {/* Today's Action Items — always visible */}
+        <TodaysActionItems results={filteredResults} />
+
         {/* Tabs */}
         <Tabs defaultValue="overview" className="space-y-4">
           <TabsList className="bg-card border border-border">
@@ -117,6 +122,11 @@ const Dashboard = () => {
             <ReportsTab results={filteredResults} />
           </TabsContent>
         </Tabs>
+
+        {/* AI Class Analyst — bottom */}
+        <div className="mt-6">
+          <AiClassAnalyst results={filteredResults} />
+        </div>
       </div>
     </div>
   );
