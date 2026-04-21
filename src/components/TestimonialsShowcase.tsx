@@ -1,23 +1,26 @@
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState, KeyboardEvent } from "react";
+import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion";
 import { Quote } from "lucide-react";
 import portrait1 from "@/assets/portrait-1.png";
 import portrait2 from "@/assets/portrait-2.png";
 import portrait3 from "@/assets/portrait-3.png";
+import portrait4 from "@/assets/portrait-4.png";
+import portrait5 from "@/assets/portrait-5.png";
+import portrait6 from "@/assets/portrait-6.png";
 
 const testimonials = [
   {
     img: portrait1,
     name: "Dr. Kwame A.",
-    role: "University Lecturer, Accra",
+    role: "University Lecturer, Nairobi",
     quote:
       "The handwriting recognition is remarkably accurate. My students love the instant, detailed feedback — and I've reclaimed my evenings.",
-    accent: "from-primary/20 to-transparent",
+    accent: "from-primary/25 to-transparent",
   },
   {
     img: portrait2,
-    name: "Sarah M.",
-    role: "Secondary School Teacher, Nairobi",
+    name: "Sarah Wambua",
+    role: "Secondary School Teacher, Kisumu",
     quote:
       "Rydpen cut my grading time by 80%. I can finally focus on actually teaching, not drowning in stacks of papers every weekend.",
     accent: "from-accent/30 to-transparent",
@@ -25,16 +28,83 @@ const testimonials = [
   {
     img: portrait3,
     name: "Amina B.",
-    role: "Primary School Teacher, Lagos",
+    role: "Teacher, Nyakasura School, Uganda",
     quote:
       "With 60 students per class, Rydpen is the only way I can give each child the personalized attention they deserve.",
     accent: "from-secondary/40 to-transparent",
   },
+  {
+    img: portrait4,
+    name: "Joyce K.",
+    role: "High School Teacher, Nakuru",
+    quote:
+      "The CBC-aligned feedback is spot on. My learners get clearer guidance in minutes than I could write in a whole evening.",
+    accent: "from-primary/20 to-transparent",
+  },
+  {
+    img: portrait5,
+    name: "Hassan O.",
+    role: "German Language Teacher, Mombasa",
+    quote:
+      "Even with mixed-language essays, Rydpen marks fairly and consistently. It's like having a tireless teaching assistant.",
+    accent: "from-accent/25 to-transparent",
+  },
+  {
+    img: portrait6,
+    name: "Achieng' M.",
+    role: "Freelance Tutor",
+    quote:
+      "I tutor across three schools. Rydpen lets me give every student the same high-quality, personalized feedback — fast.",
+    accent: "from-secondary/35 to-transparent",
+  },
 ];
 
 const TestimonialsShowcase = () => {
-  const [active, setActive] = useState(1);
+  const [active, setActive] = useState(0);
   const current = testimonials[active];
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Parallax glow that follows the cursor over the active portrait
+  const mx = useMotionValue(0.5);
+  const my = useMotionValue(0.5);
+  const sx = useSpring(mx, { stiffness: 120, damping: 20 });
+  const sy = useSpring(my, { stiffness: 120, damping: 20 });
+
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    mx.set((e.clientX - rect.left) / rect.width);
+    my.set((e.clientY - rect.top) / rect.height);
+  };
+
+  const handleLeave = () => {
+    mx.set(0.5);
+    my.set(0.5);
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((i) => (i + 1) % testimonials.length);
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => (i - 1 + testimonials.length) % testimonials.length);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      setActive(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      setActive(testimonials.length - 1);
+    }
+  };
+
+  // Auto-advance every 7s, pause on hover/focus
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (paused) return;
+    const t = setInterval(() => setActive((i) => (i + 1) % testimonials.length), 7000);
+    return () => clearInterval(t);
+  }, [paused]);
 
   return (
     <div className="relative">
