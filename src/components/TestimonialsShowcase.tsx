@@ -107,18 +107,38 @@ const TestimonialsShowcase = () => {
   }, [paused]);
 
   return (
-    <div className="relative">
-      {/* Ambient glow that shifts with selection */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={active}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.6 }}
-          className={`absolute inset-0 -z-10 bg-gradient-radial ${current.accent} blur-3xl`}
-        />
-      </AnimatePresence>
+    <div
+      ref={containerRef}
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Testimonials"
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
+      onMouseEnter={() => setPaused(true)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className="relative outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-3xl"
+    >
+      {/* Cursor-following parallax glow */}
+      <motion.div
+        aria-hidden
+        className={`pointer-events-none absolute -z-10 w-[60%] h-[70%] rounded-full blur-3xl bg-gradient-radial ${current.accent}`}
+        style={{
+          left: useSpring(useMotionValue(0), { stiffness: 60, damping: 20 }),
+          top: useSpring(useMotionValue(0), { stiffness: 60, damping: 20 }),
+          x: useSpring(mx, { stiffness: 80, damping: 22 }) as any,
+        }}
+      />
+      {/* Simpler: glow positioned via translate from spring */}
+      <motion.div
+        aria-hidden
+        className={`pointer-events-none absolute inset-0 -z-10 bg-gradient-radial ${current.accent} blur-3xl opacity-80`}
+        style={{
+          translateX: useSpring(mx, { stiffness: 60, damping: 20 }) as any,
+        }}
+      />
 
       <div className="grid lg:grid-cols-[1fr_1.2fr] gap-12 lg:gap-16 items-center">
         {/* Portrait stack */}
