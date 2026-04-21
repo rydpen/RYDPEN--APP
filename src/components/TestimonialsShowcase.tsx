@@ -207,24 +207,36 @@ const TestimonialsShowcase = () => {
             </motion.div>
           </AnimatePresence>
 
-          {/* Dots */}
-          <div className="flex gap-2 mt-10">
-            {testimonials.map((t, i) => (
-              <button
-                key={t.name}
-                onClick={() => setActive(i)}
-                aria-label={`Go to testimonial ${i + 1}`}
-                className="group p-2 -m-2"
-              >
-                <span
-                  className={`block h-1.5 rounded-full transition-all duration-300 ${
-                    i === active
-                      ? "w-10 bg-primary"
-                      : "w-5 bg-border group-hover:bg-muted-foreground/50"
-                  }`}
-                />
-              </button>
-            ))}
+          {/* Progress dots */}
+          <div
+            className="flex items-center gap-2 mt-10"
+            role="tablist"
+            aria-label="Choose testimonial"
+          >
+            {testimonials.map((t, i) => {
+              const isActive = i === active;
+              return (
+                <button
+                  key={t.name}
+                  onClick={() => setActive(i)}
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={`Show testimonial ${i + 1}: ${t.name}`}
+                  className="group p-2 -m-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-full"
+                >
+                  <span
+                    className={`block h-1.5 rounded-full transition-all duration-300 ${
+                      isActive
+                        ? "w-10 bg-primary"
+                        : "w-5 bg-border group-hover:bg-muted-foreground/60"
+                    }`}
+                  />
+                </button>
+              );
+            })}
+            <span className="ml-3 text-xs text-muted-foreground tabular-nums">
+              {String(active + 1).padStart(2, "0")} / {String(testimonials.length).padStart(2, "0")}
+            </span>
           </div>
         </div>
       </div>
