@@ -1,0 +1,135 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Lock, ArrowRight } from "lucide-react";
+import { z } from "zod";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import ScrollReveal from "@/components/ScrollReveal";
+
+const schema = z
+  .object({
+    password: z.string().trim().min(6, "Password must be at least 6 characters").max(72),
+    confirm: z.string().trim().min(6, "Please confirm your password"),
+  })
+  .refine((v) => v.password === v.confirm, {
+    message: "Passwords do not match",
+    path: ["confirm"],
+  });
+
+const ResetPassword = () => {
+  const navigate = useNavigate();
+  const [recoveryReady, setRecoveryReady] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+
+  useEffect(() => {
+    // Supabase fires PASSWORD_RECOVERY when the user lands from the email link
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setRecoveryReady(true);
+    });
+
+    // Also detect type=recovery in the URL hash for direct loads
+    if (window.location.hash.includes("type=recovery")) {
+      setRecoveryReady(true);
+    } else {
+      // If a session already exists from the recovery link, treat as ready
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) setRecoveryReady(true);
+      });
+    }
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+    setSuccessMsg("");
+    const parsed = schema.safeParse({ password, confirm });
+    if (!parsed.success) {
+      setErrorMsg(parsed.error.issues[0]?.message || "Invalid password");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+      if (error) throw error;
+      setSuccessMsg("Password updated. Redirecting to your dashboard...");
+      setTimeout(() => navigate("/dashboard", { replace: true }), 1200);
+    } catch (error: any) {
+      setErrorMsg(error?.message || "Couldn't update your password. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center px-6 pt-24 pb-16">
+      <ScrollReveal>
+        <div className="w-full max-w-md">
+          <div className="text-center mb-8">
+            <h1 className="text-3xl font-extrabold text-foreground mb-1">Set a new password</h1>
+            <p className="text-sm text-muted-foreground mt-2">
+              {recoveryReady
+                ? "Choose a strong password you haven't used before."
+                : "Open this page from the link in your reset email to continue."}
+            </p>
+          </div>
+
+          <div className="glass-card rounded-2xl p-8 space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="relative">
+                <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  required
+                  type="password"
+                  placeholder="New password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="pl-10 bg-white/5 border-white/10"
+                  minLength={6}
+                  disabled={!recoveryReady}
+                />
+              </div>
+              <div className="relative">
+                <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  required
+                  type="password"
+                  placeholder="Confirm new password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  className="pl-10 bg-white/5 border-white/10"
+                  minLength={6}
+                  disabled={!recoveryReady}
+                />
+              </div>
+
+              {errorMsg && (
+                <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{errorMsg}</p>
+              )}
+              {successMsg && (
+                <p className="text-sm text-foreground bg-primary/10 rounded-lg px-3 py-2">{successMsg}</p>
+              )}
+
+              <Button
+                type="submit"
+                disabled={submitting || !recoveryReady}
+                className="w-full rounded-xl cta-solid font-semibold"
+              >
+                {submitting ? "Updating..." : "Update password"}
+                <ArrowRight size={16} />
+              </Button>
+            </form>
+          </div>
+        </div>
+      </ScrollReveal>
+    </div>
+  );
+};
+
+export default ResetPassword;
