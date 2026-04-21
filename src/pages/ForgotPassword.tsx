@@ -24,6 +24,7 @@ const ForgotPassword = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || successMsg) return;
     setErrorMsg("");
     setSuccessMsg("");
     const parsed = schema.safeParse({ email });
@@ -32,17 +33,22 @@ const ForgotPassword = () => {
       return;
     }
     setSubmitting(true);
+    const timeoutId = setTimeout(() => {
+      setErrorMsg("This is taking longer than expected. Please try again.");
+      setSubmitting(false);
+    }, 15000);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
         redirectTo: `${window.location.origin}/reset-password`,
       });
+      clearTimeout(timeoutId);
       if (error) throw error;
       setSuccessMsg(
         "If an account exists for that email, we've sent a password reset link. Check your inbox (and spam folder)."
       );
     } catch (error: any) {
+      clearTimeout(timeoutId);
       setErrorMsg(error?.message || "Couldn't send reset email. Please try again.");
-    } finally {
       setSubmitting(false);
     }
   };
