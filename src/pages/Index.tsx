@@ -123,11 +123,15 @@ const Index = () => {
         <div className="container mx-auto px-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 text-center">
             {stats.map((stat) => (
-              <div key={stat.label}>
+              <div
+                key={stat.label}
+                className="group relative inline-block transition-transform duration-300 hover:-translate-y-1"
+              >
                 <p className="text-3xl md:text-4xl font-extrabold text-foreground">
                   <AnimatedCounter end={stat.value} suffix={stat.suffix} />
                 </p>
                 <p className="text-sm text-muted-foreground mt-1 whitespace-pre-line">{stat.label}</p>
+                <span className="block mx-auto mt-3 h-px w-0 bg-foreground/40 transition-all duration-500 group-hover:w-16" />
               </div>
             ))}
           </div>
