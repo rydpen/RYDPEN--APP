@@ -152,12 +152,12 @@ const TestimonialsShowcase = () => {
                 aria-label={`Show testimonial from ${t.name}`}
                 className="absolute inset-0 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full"
                 animate={{
-                  scale: isActive ? 1 : 0.55,
-                  x: offset * 110,
-                  y: Math.abs(offset) * 30,
-                  opacity: isActive ? 1 : 0.55,
+                  scale: isActive ? 1 : Math.max(0.4, 0.6 - Math.abs(offset) * 0.06),
+                  x: offset * 70,
+                  y: Math.abs(offset) * 22,
+                  opacity: isActive ? 1 : Math.max(0.25, 0.6 - Math.abs(offset) * 0.12),
                   zIndex: isActive ? 10 : 5 - Math.abs(offset),
-                  filter: isActive ? "blur(0px)" : "blur(1px)",
+                  filter: isActive ? "blur(0px)" : `blur(${Math.min(3, Math.abs(offset))}px)`,
                 }}
                 transition={{ type: "spring", stiffness: 180, damping: 22 }}
                 whileHover={!isActive ? { scale: 0.62, opacity: 0.85 } : {}}
