@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Lock, ArrowRight } from "lucide-react";
 import { z } from "zod";
@@ -20,30 +20,59 @@ const schema = z
 const ResetPassword = () => {
   const navigate = useNavigate();
   const [recoveryReady, setRecoveryReady] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    let cancelled = false;
+    const hash = window.location.hash || "";
+    const search = window.location.search || "";
+    const isRecoveryCallback =
+      hash.includes("type=recovery") ||
+      hash.includes("access_token=") ||
+      search.includes("type=recovery") ||
+      search.includes("code=");
+
     // Supabase fires PASSWORD_RECOVERY when the user lands from the email link
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setRecoveryReady(true);
+      if (event === "PASSWORD_RECOVERY") {
+        setRecoveryReady(true);
+        setChecking(false);
+      }
     });
 
-    // Also detect type=recovery in the URL hash for direct loads
-    if (window.location.hash.includes("type=recovery")) {
-      setRecoveryReady(true);
-    } else {
-      // If a session already exists from the recovery link, treat as ready
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        if (session) setRecoveryReady(true);
-      });
-    }
+    // Give Supabase a brief moment to process the recovery hash
+    const timeout = setTimeout(async () => {
+      if (cancelled) return;
+      const { data: { session } } = await supabase.auth.getSession();
+      if (cancelled) return;
+      if (session && isRecoveryCallback) {
+        setRecoveryReady(true);
+        setChecking(false);
+      } else {
+        // Not a valid recovery flow — redirect to /auth
+        setChecking(false);
+        navigate("/auth", { replace: true });
+      }
+    }, 800);
 
-    return () => subscription.unsubscribe();
-  }, []);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+      subscription.unsubscribe();
+    };
+  }, [navigate]);
+
+  useEffect(() => {
+    if (recoveryReady) {
+      passwordRef.current?.focus();
+    }
+  }, [recoveryReady]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,9 +103,11 @@ const ResetPassword = () => {
           <div className="text-center mb-8">
             <h1 className="text-3xl font-extrabold text-foreground mb-1">Set a new password</h1>
             <p className="text-sm text-muted-foreground mt-2">
-              {recoveryReady
+              {checking
+                ? "Verifying your reset link..."
+                : recoveryReady
                 ? "Choose a strong password you haven't used before."
-                : "Open this page from the link in your reset email to continue."}
+                : "Redirecting you to sign in..."}
             </p>
           </div>
 
@@ -85,6 +116,7 @@ const ResetPassword = () => {
               <div className="relative">
                 <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  ref={passwordRef}
                   required
                   type="password"
                   placeholder="New password"
@@ -92,7 +124,8 @@ const ResetPassword = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 bg-white/5 border-white/10"
                   minLength={6}
-                  disabled={!recoveryReady}
+                  disabled={!recoveryReady || submitting}
+                  autoFocus
                 />
               </div>
               <div className="relative">
@@ -105,7 +138,7 @@ const ResetPassword = () => {
                   onChange={(e) => setConfirm(e.target.value)}
                   className="pl-10 bg-white/5 border-white/10"
                   minLength={6}
-                  disabled={!recoveryReady}
+                  disabled={!recoveryReady || submitting}
                 />
               </div>
 
