@@ -121,24 +121,22 @@ const TestimonialsShowcase = () => {
       onBlur={() => setPaused(false)}
       className="relative outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-3xl"
     >
-      {/* Cursor-following parallax glow */}
-      <motion.div
-        aria-hidden
-        className={`pointer-events-none absolute -z-10 w-[60%] h-[70%] rounded-full blur-3xl bg-gradient-radial ${current.accent}`}
-        style={{
-          left: useSpring(useMotionValue(0), { stiffness: 60, damping: 20 }),
-          top: useSpring(useMotionValue(0), { stiffness: 60, damping: 20 }),
-          x: useSpring(mx, { stiffness: 80, damping: 22 }) as any,
-        }}
-      />
-      {/* Simpler: glow positioned via translate from spring */}
-      <motion.div
-        aria-hidden
-        className={`pointer-events-none absolute inset-0 -z-10 bg-gradient-radial ${current.accent} blur-3xl opacity-80`}
-        style={{
-          translateX: useSpring(mx, { stiffness: 60, damping: 20 }) as any,
-        }}
-      />
+      {/* Cursor-following parallax glow that swaps color per testimonial */}
+      <AnimatePresence mode="sync">
+        <motion.div
+          key={active}
+          aria-hidden
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.7 }}
+          className={`pointer-events-none absolute -z-10 left-0 top-0 w-[55%] h-[75%] rounded-full blur-3xl bg-gradient-radial ${current.accent}`}
+          style={{
+            x: useTransform(sx, (v) => `calc(${v * 100}% - 27%)`) as any,
+            y: useTransform(sy, (v) => `calc(${v * 100}% - 37%)`) as any,
+          }}
+        />
+      </AnimatePresence>
 
       <div className="grid lg:grid-cols-[1fr_1.2fr] gap-12 lg:gap-16 items-center">
         {/* Portrait stack */}
