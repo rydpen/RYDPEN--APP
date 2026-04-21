@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, KeyboardEvent } from "react";
-import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion";
+import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { Quote } from "lucide-react";
 import portrait1 from "@/assets/portrait-1.png";
 import portrait2 from "@/assets/portrait-2.png";
