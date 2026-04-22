@@ -111,10 +111,10 @@ const TestimonialsShowcase = () => {
         />
       </AnimatePresence>
 
-      <div className="grid lg:grid-cols-[1fr_1.2fr] gap-12 lg:gap-16 items-center">
+      <div className="grid lg:grid-cols-[1fr_1.2fr] gap-8 sm:gap-12 lg:gap-16 items-center">
         {/* Portrait stack */}
         <div
-          className="relative h-[420px] sm:h-[480px] mx-auto w-full max-w-md"
+          className="relative h-[280px] xs:h-[340px] sm:h-[420px] md:h-[480px] mx-auto w-full max-w-md overflow-hidden"
           style={{ perspective: 1000 }}
         >
           {testimonials.map((t, i) => {
@@ -129,7 +129,7 @@ const TestimonialsShowcase = () => {
                 className="absolute inset-0 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full cursor-pointer"
                 animate={{
                   scale: isActive ? 1 : 0.55,
-                  x: offset * 110,
+                  x: offset * 80,
                   y: Math.abs(offset) * 30,
                   opacity: isActive ? 1 : 0.55,
                   zIndex: isActive ? 10 : 5 - Math.abs(offset),
@@ -139,7 +139,7 @@ const TestimonialsShowcase = () => {
                 whileHover={!isActive ? { scale: 0.65, opacity: 1, filter: "blur(0px) brightness(1.15)" } : {}}
               >
                 <motion.div
-                  className="relative w-64 h-64 sm:w-80 sm:h-80"
+                  className="relative w-44 h-44 xs:w-56 xs:h-56 sm:w-64 sm:h-64 md:w-80 md:h-80"
                   onMouseMove={isActive ? handleTilt : undefined}
                   onMouseLeave={isActive ? resetTilt : undefined}
                   style={
@@ -189,14 +189,14 @@ const TestimonialsShowcase = () => {
               transition={{ duration: 0.45, ease: "easeOut" }}
               className="relative"
             >
-              <p className="text-2xl md:text-3xl font-medium text-foreground leading-snug mb-8">
+              <p className="text-lg sm:text-2xl md:text-3xl font-medium text-foreground leading-snug mb-6 sm:mb-8">
                 "{current.quote}"
               </p>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3 sm:gap-4">
                 <div className="h-px flex-1 bg-border" />
                 <div className="text-right">
-                  <p className="text-base font-semibold text-foreground">{current.name}</p>
-                  <p className="text-sm text-muted-foreground">{current.role}</p>
+                  <p className="text-sm sm:text-base font-semibold text-foreground">{current.name}</p>
+                  <p className="text-xs sm:text-sm text-muted-foreground">{current.role}</p>
                   <motion.span
                     initial={{ opacity: 0, x: 8 }}
                     animate={{ opacity: 1, x: 0 }}
