@@ -222,15 +222,15 @@ const PlanCard = ({ plan, showCredits = false }: { plan: Plan; showCredits?: boo
 
 const Pricing = () => {
   return (
-    <div className="min-h-screen pt-32 pb-24">
-      <div className="container mx-auto px-6">
+    <div className="min-h-screen pt-28 sm:pt-32 pb-16 sm:pb-24">
+      <div className="container mx-auto px-4 sm:px-6">
         <ScrollReveal>
-          <div className="text-center mb-16">
+          <div className="text-center mb-10 sm:mb-16">
             <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">Pricing</p>
-            <h1 className="text-4xl md:text-5xl font-extrabold text-foreground mb-4">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-foreground mb-4">
               Simple, transparent pricing
             </h1>
-            <p className="text-muted-foreground max-w-xl mx-auto">
+            <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
               Built for schools, friendly to teachers. Start free, scale with your institution — no corporate email required.
             </p>
           </div>
@@ -307,7 +307,7 @@ const Pricing = () => {
 
             <Accordion type="single" collapsible className="space-y-2">
               {faqs.map((faq, i) => (
-                <AccordionItem key={i} value={`faq-${i}`} className="glass-card rounded-xl border-none px-6">
+                <AccordionItem key={i} value={`faq-${i}`} className="glass-card rounded-xl border-none px-4 sm:px-6">
                   <AccordionTrigger className="text-sm font-medium text-foreground hover:no-underline text-left">
                     {faq.q}
                   </AccordionTrigger>
