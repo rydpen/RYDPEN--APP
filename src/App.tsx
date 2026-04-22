@@ -24,6 +24,7 @@ import Settings from "./pages/Settings";
 import ProtectedRoute from "./components/ProtectedRoute";
 import NotFound from "./pages/NotFound";
 import Unsubscribe from "./pages/Unsubscribe";
+import ScrollToTop from "@/components/ScrollToTop";
 
 const queryClient = new QueryClient();
 
@@ -57,6 +58,7 @@ const AppLayout = () => {
 
   return (
     <>
+      <ScrollToTop />
       {!isGradePage && <Navbar />}
       <AnimatedRoutes />
       {!isGradePage && <Footer />}
