@@ -1,70 +1,78 @@
-## Make Landing Page Fully Interactive
+## Restructure Pricing: Schools-First, Teachers Self-Serve
 
-Polish the landing page so every section feels alive. Update testimonials to Kenya/Uganda locations with richer interactions, and make the Features, How It Works, Problem/Solution, Stats, and Final CTA sections respond to hover and scroll.
+Rework the pricing page to reflect the real Kenyan market: institutions are the primary buyers (with activation codes, no corporate email required), and individual teachers get a lighter self-serve tier so they're never locked out.
 
-### 1. Testimonials — Kenya & Uganda + true interactivity
+### New pricing structure (5 → 4 tiers, reordered)
 
-Update `src/components/TestimonialsShowcase.tsx`:
+The page reframes around **two clear audiences**: Teachers (self-serve, top of page) and Schools (institutional, emphasized as primary).
 
-- **New roster** (keep the 3 portraits):
-  - Dr. Kwame A. → **Dr. James O.** — University Lecturer, **Kampala**
-  - Sarah Wambua — Secondary School Teacher, **Mombasa** 
-  - Amina B. — Primary School Teacher, **Nairobi**
-- **Make portraits genuinely interactive** (currently they only scale/translate):
-  - Continuous gentle float animation on the active portrait (y: ±6px loop).
-  - Tilt-on-mouse-move: track cursor position over the active portrait and apply a subtle 3D rotateX/rotateY (max ±10°) using `framer-motion` `useMotionValue` + `useTransform`. Spring back on mouse leave.
-  - Inactive portraits get a clearer hover affordance: scale bump + brightness lift + cursor-pointer.
-  - Auto-advance every 6s (pauses on hover/focus over the showcase).
-  - Keyboard support: Left/Right arrow keys cycle testimonials when the showcase is focused.
-  - Animated location chip under the name (📍 City, Country) that slides in with the quote.
-- Keep existing ring, glow, dots, and quote transitions.
+**Teacher tiers — self-serve, individual signup**
 
-### 2. Features section — interactive cards
+1. **Free Trial** (was "Explorer") ( make that after 2 submission that account is lock out and not able to use again again until next month ) 
+  - KES 0 · 2 submissions/month · no card
+  - Basic feedback, 1 classroom, AI chat 10 msgs/mo
+  - CTA: "Start free" → `/auth`
+2. **Teacher** (replaces "Credits" + "Pro Teacher" — simpler)
+  - KES 300 / month · ~$ USD · 100 submissions included
+  - Tagline: "For individual teachers whose school hasn't joined yet"
+  - All grading types, OCR, full AI feedback, unlimited assistant, analytics + export, up to 5 classrooms
+  - Extra submissions: KES 50 each
+  - Optional credit packs (kept, collapsed under "Need fewer? Buy credits"): 10/50/100/250 packs at the existing prices — credits never expire
+  - CTA: "Get Teacher" → `/auth`
 
-In `src/pages/Index.tsx` Features grid:
+**School tiers — primary target, highlighted**
 
-- Replace the static `glass-card` with a motion card that:
-  - Tilts subtly toward the cursor (3D mouse-tracking, same technique as portraits, lighter angle ±6°).
-  - Shows a soft radial spotlight that follows the cursor inside the card (CSS mask using mouse x/y).
-  - Icon container scales + rotates 6° on hover; icon color transitions to `text-primary`.
-  - Adds an animated underline accent on the title using the existing `.story-link` style.
-- Extract into a small inline `FeatureCard` component (or a new `src/components/FeatureCard.tsx`) to keep `Index.tsx` readable.
-- &nbsp;
+3. **School** (replaces "Department") — **highlighted as recommended**
+  - KES 9,000 / month · ~$70 USD · 1,200 submissions pooled · 5–10 teachers
+  - Tagline: "Most schools start here"
+  - **NEW: "Activation codes for teachers — no corporate email required"** (called out as a feature bullet)
+  - Everything in Teacher, plus: pooled submissions, teacher accounts via activation codes, LMS sync (Canvas/Moodle/Blackboard), CBC/IGCSE/A-Level alignment, multi-course planning, admin analytics
+  - Extra submissions: KES 40 each
+  - CTA: "Get School license" → `/contact`
+4. **Institution** (kept, refined)
+  - Custom 
+  For enterprise-grade security & controls
+  - Universities, colleges, school networks
+  - Everything in School, plus: per-seat pricing, SSO + LTI 1.3, audit logs, dedicated onboarding, SLA, FERPA docs, custom curriculum frameworks, **bulk activation codes for entire campuses**
+  - Everything in Pro
+  - Custom seat limits
+  - Data warehouse connections
+  - Dedicated support
+  - Custom groups
+  - CTA: "Contact sales" → `/contact`
 
-### 3. How It Works — connected, animated steps
+### Visual / structural changes to `src/pages/Pricing.tsx`
 
-- Add a horizontal connecting line between the three step icons (desktop only) that fills in as the section scrolls into view (`framer-motion` `useScroll` + `scaleX`).
-- Step circles get a hover state: ring pulse + icon scale.
-- Step number badge animates from muted to foreground on hover.
+- **Audience section headers** above the grid:
+  - "For Teachers" (2 cards) — muted intro: "Start free, upgrade when you need volume"
+  - "For Schools & Institutions" (2 cards) — bolder intro: "Our primary focus. Built for the realities of Kenyan schools — no corporate email needed."
+- Grid changes from `xl:grid-cols-5` → `md:grid-cols-2` per audience section (cleaner, more breathing room).
+- **Highlight School tier** with the existing `highlighted` treatment (primary border + ring) instead of the Pro Teacher card.
+- **"How school activation works" callout band** between the two audience sections — 3 short steps with icons:
+  1. School purchases an institutional license
+  2. We generate unique activation codes/links for teachers
+  3. Teachers activate accounts using the code — any email works (Gmail, Yahoo, personal — all fine)
+- Move credit-pack table out of the main card flow into a small **collapsible "Prefer pay-as-you-go credits?" panel** under the Teacher tier so it doesn't compete visually.
 
-### 4. Problem / Solution — micro-interactions
+### FAQ updates
 
-- Stat numbers (1:60+, 3-4 weeks, 70%) animate on scroll-in (count-up where numeric, fade+slide otherwise).
-- Solution checklist items: stagger fade-in, and on hover the check icon scales and the row gets a subtle left-border accent.
+- **Add**: "Do teachers at our school need corporate email?" → "No. Schools receive activation codes/links that work with any email — Gmail, Yahoo, personal accounts. We built this for the realities of Kenyan schools."
+- **Add**: "How do school activation codes work?" → Brief explanation of the purchase → code generation → teacher activation flow.
+- **Add**: "What if my school hasn't bought in yet?" → "Use the Teacher plan. When your school joins, we'll migrate your account to the institutional license and credit any unused balance."
+- **Keep**: existing FAQs on accuracy, curricula, security, credits, plan switching, Symphony pipeline.
 
-### 5. Stats bar — already uses `AnimatedCounter`
+### Copy / hero updates
 
-- Add hover lift + a thin animated underline beneath each stat for parity with the rest of the page. No counter logic changes.
-
-### 6. Final CTA — interactive shimmer
-
-- Add a slow shimmer/gradient sweep across the glass card background.
-- Buttons get a hover shine (translate-x gradient overlay) and arrow icon nudges right on hover.
-
-### 7. Global polish
-
-- Ensure `prefers-reduced-motion` disables the float, tilt, auto-advance, and shimmer (use `useReducedMotion` from framer-motion).
-- All new interactions use existing tokens (no new colors). Stays within the Cinematic Dark Mode palette.
+- Subheadline under "Simple, transparent pricing" changes to: "Built for schools, friendly to teachers. Start free, scale with your institution — no corporate email required."
 
 ### Files touched
 
-- `src/components/TestimonialsShowcase.tsx` — rewrite roster + add tilt, float, auto-advance, keyboard, location chip.
-- `src/pages/Index.tsx` — wire interactive feature cards, animated connector for How It Works, hover polish on stats and CTA.
-- `src/components/FeatureCard.tsx` — **new**, encapsulates tilt + spotlight feature card.
-- (Optional) tiny additions to `src/index.css` for shimmer keyframes if not expressible cleanly with Tailwind.
+- `src/pages/Pricing.tsx` — restructure plans array, add audience sections, activation-flow callout, collapsible credits panel, updated FAQs.
 
 ### Out of scope
 
-- No copy rewrites beyond the testimonial names/locations.
-- No new assets — reuses `portrait-1/2/3.png` and existing icons.
-- No changes to auth, dashboard, or backend.
+- No backend changes (activation-code system is described as a feature/promise; building it is a separate project).
+- No changes to `/auth`, `/contact`, dashboard, or memory files (will update `mem://business/pricing-model` after implementation).
+- No new assets or icon additions beyond `lucide-react` icons already in use.
+
+**another thing make sure you also  solve pages are not loading well when user click on a sections it does not load well untill user refresh the page is when pages load well** 
