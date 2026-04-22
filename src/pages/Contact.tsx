@@ -24,23 +24,23 @@ const Contact = () => {
   };
 
   return (
-    <div className="min-h-screen pt-32 pb-24">
-      <div className="container mx-auto px-6">
+    <div className="min-h-screen pt-28 sm:pt-32 pb-16 sm:pb-24">
+      <div className="container mx-auto px-4 sm:px-6">
         <ScrollReveal>
-          <div className="text-center mb-16">
+          <div className="text-center mb-10 sm:mb-16">
             <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">Contact</p>
-            <h1 className="text-4xl md:text-5xl font-extrabold text-foreground mb-4">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-foreground mb-4">
               Let's talk
             </h1>
-            <p className="text-muted-foreground max-w-lg mx-auto">
+            <p className="text-sm sm:text-base text-muted-foreground max-w-lg mx-auto">
               Ready to transform grading at your institution? Book a demo or reach out.
             </p>
           </div>
         </ScrollReveal>
 
-        <div className="grid md:grid-cols-2 gap-12 max-w-4xl mx-auto">
+        <div className="grid md:grid-cols-2 gap-8 md:gap-12 max-w-4xl mx-auto">
           <ScrollReveal direction="left">
-            <form onSubmit={handleSubmit} className="glass-card rounded-2xl p-8 space-y-5">
+            <form onSubmit={handleSubmit} className="glass-card rounded-2xl p-5 sm:p-8 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Full Name</label>

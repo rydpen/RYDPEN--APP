@@ -89,7 +89,7 @@ const Auth = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-6 pt-24 pb-16">
+    <div className="min-h-screen flex items-center justify-center px-4 sm:px-6 pt-24 pb-16">
       <ScrollReveal>
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
@@ -100,7 +100,7 @@ const Auth = () => {
             </p>
           </div>
 
-          <div className="glass-card rounded-2xl p-8 space-y-6">
+          <div className="glass-card rounded-2xl p-5 sm:p-8 space-y-6">
             <form onSubmit={handleEmailAuth} className="space-y-4">
               {isSignUp && (
                 <div className="relative">
