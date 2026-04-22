@@ -53,7 +53,7 @@ const Index = () => {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B141E]/30 via-[#0B141E]/50 to-[#0B141E]" />
 
-        <div className="relative z-10 container mx-auto px-6 pt-32 pb-20 flex flex-col items-center text-center">
+        <div className="relative z-10 container mx-auto px-4 sm:px-6 pt-28 sm:pt-32 pb-16 sm:pb-20 flex flex-col items-center text-center">
           {/* Badge */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -72,7 +72,7 @@ const Index = () => {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.25 }}
-            className="text-5xl sm:text-6xl md:text-7xl font-extrabold text-foreground leading-[1.08] mb-6 drop-shadow-lg"
+            className="text-[2.25rem] xs:text-4xl sm:text-6xl md:text-7xl font-extrabold text-foreground leading-[1.08] mb-5 sm:mb-6 drop-shadow-lg break-words"
           >
             Grade smarter.{" "}
             <br className="hidden sm:block" />
@@ -87,7 +87,7 @@ const Index = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5 }}
-            className="text-lg md:text-xl text-secondary max-w-xl mb-10 leading-relaxed drop-shadow-md"
+            className="text-base sm:text-lg md:text-xl text-secondary max-w-xl mb-8 sm:mb-10 leading-relaxed drop-shadow-md px-1"
           >
             Rydpen turns stacks of assignments into instant, detailed feedback — so you can spend less time marking and more time inspiring.
           </motion.p>
@@ -97,17 +97,17 @@ const Index = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.7 }}
-            className="flex flex-wrap items-center justify-center gap-4 mb-16"
+            className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-4 mb-12 sm:mb-16 w-full sm:w-auto"
           >
             <Link
               to="/contact"
-              className="group px-7 py-3.5 rounded-full cta-solid font-semibold text-sm hover:opacity-90 transition-all inline-flex items-center gap-2"
+              className="group px-6 sm:px-7 py-3 sm:py-3.5 rounded-full cta-solid font-semibold text-sm hover:opacity-90 transition-all inline-flex items-center justify-center gap-2"
             >
               Get Started
             </Link>
             <Link
               to="/pricing"
-              className="px-7 py-3.5 rounded-full cta-outline font-semibold text-sm hover:bg-accent/80 transition-all inline-flex items-center gap-2"
+              className="px-6 sm:px-7 py-3 sm:py-3.5 rounded-full cta-outline font-semibold text-sm hover:bg-accent/80 transition-all inline-flex items-center justify-center gap-2"
             >
               See pricing <ArrowRight size={16} />
             </Link>
@@ -119,9 +119,9 @@ const Index = () => {
       </section>
 
       {/* Stats Bar */}
-      <section className="py-16 border-y border-border/30">
-        <div className="container mx-auto px-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 text-center">
+      <section className="py-12 sm:py-16 border-y border-border/30">
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8 text-center">
             {stats.map((stat) => (
               <div
                 key={stat.label}
@@ -139,18 +139,18 @@ const Index = () => {
       </section>
 
       {/* Features */}
-      <section className="py-24">
-        <div className="container mx-auto px-6">
+      <section className="py-16 sm:py-24">
+        <div className="container mx-auto px-4 sm:px-6">
           <ScrollReveal>
-            <div className="text-center mb-16">
+            <div className="text-center mb-10 sm:mb-16">
               <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">Features</p>
-              <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-foreground">
                 Everything you need to grade smarter
               </h2>
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             {features.map((f, i) => (
               <ScrollReveal key={f.title} delay={i * 0.1}>
                 <FeatureCard icon={f.icon} title={f.title} desc={f.desc} />
@@ -164,12 +164,12 @@ const Index = () => {
       <HowItWorksSection />
 
       {/* Impact / Problem */}
-      <section className="py-24">
-        <div className="container mx-auto px-6">
-          <div className="grid md:grid-cols-2 gap-16 items-center">
+      <section className="py-16 sm:py-24">
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="grid md:grid-cols-2 gap-10 md:gap-16 items-center">
             <ScrollReveal direction="left">
               <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">The Problem</p>
-              <h2 className="text-3xl md:text-4xl font-extrabold text-foreground mb-6">
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-foreground mb-6">
                 Education needs a revolution
               </h2>
               <div className="space-y-5">
@@ -178,8 +178,8 @@ const Index = () => {
                   { stat: "3-4 weeks", text: "Average time students wait for assignment feedback" },
                   { stat: "70%", text: "Of teacher time spent on repetitive grading tasks" },
                 ].map((item) => (
-                  <div key={item.stat} className="flex gap-4 items-start">
-                    <span className="text-2xl font-extrabold text-foreground shrink-0 w-24">{item.stat}</span>
+                  <div key={item.stat} className="flex gap-3 sm:gap-4 items-start">
+                    <span className="text-xl sm:text-2xl font-extrabold text-foreground shrink-0 w-20 sm:w-24">{item.stat}</span>
                     <p className="text-muted-foreground text-sm leading-relaxed pt-1">{item.text}</p>
                   </div>
                 ))}
@@ -187,9 +187,9 @@ const Index = () => {
             </ScrollReveal>
 
             <ScrollReveal direction="right">
-              <div className="glass-card rounded-2xl p-8">
+              <div className="glass-card rounded-2xl p-6 sm:p-8">
                 <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">The Solution</p>
-                <h3 className="text-2xl font-bold text-foreground mb-4">Rydpen changes everything</h3>
+                <h3 className="text-xl sm:text-2xl font-bold text-foreground mb-4">Rydpen changes everything</h3>
                 <div className="space-y-4">
                   {[
                     "Instant AI-powered grading with detailed feedback",
@@ -211,12 +211,12 @@ const Index = () => {
       </section>
 
       {/* Testimonials */}
-      <section className="py-24 border-y border-border/30">
-        <div className="container mx-auto px-6">
+      <section className="py-16 sm:py-24 border-y border-border/30">
+        <div className="container mx-auto px-4 sm:px-6">
           <ScrollReveal>
-            <div className="text-center mb-16">
+            <div className="text-center mb-10 sm:mb-16">
               <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">Testimonials</p>
-              <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-foreground">
                 Loved by educators
               </h2>
             </div>
@@ -229,10 +229,10 @@ const Index = () => {
       </section>
 
       {/* Final CTA */}
-      <section className="py-24">
-        <div className="container mx-auto px-6">
+      <section className="py-16 sm:py-24">
+        <div className="container mx-auto px-4 sm:px-6">
           <ScrollReveal>
-            <div className="glass-card rounded-3xl p-10 md:p-16 text-center relative overflow-hidden group">
+            <div className="glass-card rounded-3xl p-6 sm:p-10 md:p-16 text-center relative overflow-hidden group">
               <div className="absolute inset-0 bg-gradient-to-br from-white/[0.03] to-transparent" />
               {/* Slow shimmer sweep */}
               <div
@@ -244,13 +244,13 @@ const Index = () => {
                 }}
               />
               <div className="relative z-10">
-                <h2 className="text-3xl md:text-5xl font-extrabold text-foreground mb-4">
+                <h2 className="text-2xl sm:text-3xl md:text-5xl font-extrabold text-foreground mb-4">
                   Join the future of education
                 </h2>
-                <p className="text-muted-foreground max-w-xl mx-auto mb-8">
+                <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto mb-8">
                   Start grading smarter today. Free to try, no credit card required.
                 </p>
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4">
                   <Link
                     to="/contact"
                     className="group relative overflow-hidden px-8 py-3.5 rounded-lg cta-solid font-semibold text-sm hover:opacity-90 transition-all inline-flex items-center gap-2"
@@ -293,12 +293,12 @@ const HowItWorksSection = () => {
   const lineScale = useTransform(scrollYProgress, [0, 1], [0, 1]);
 
   return (
-    <section ref={sectionRef} className="py-24 border-y border-border/30">
-      <div className="container mx-auto px-6">
+    <section ref={sectionRef} className="py-16 sm:py-24 border-y border-border/30">
+      <div className="container mx-auto px-4 sm:px-6">
         <ScrollReveal>
-          <div className="text-center mb-16">
+          <div className="text-center mb-10 sm:mb-16">
             <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">How It Works</p>
-            <h2 className="text-3xl md:text-4xl font-extrabold text-foreground">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-foreground">
               Three steps to better grading
             </h2>
           </div>
@@ -316,7 +316,7 @@ const HowItWorksSection = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-8 relative">
             {steps.map((s, i) => (
               <ScrollReveal key={s.title} delay={i * 0.15}>
                 <div className="text-center group">
