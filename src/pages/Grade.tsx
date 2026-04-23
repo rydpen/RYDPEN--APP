@@ -544,26 +544,23 @@ const GradeContent = () => {
                 </span>
               )}
             </div>
-            {previews.length > 0 && (
+            {attachments.length > 0 && (
               <div className="flex gap-1.5 mb-2 overflow-x-auto pb-1">
-                {previews.map((src, i) => {
-                  const isPdf = images[i]?.type === "application/pdf" || images[i]?.name?.toLowerCase().endsWith(".pdf");
-                  return (
-                    <div key={i} className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border border-border flex-shrink-0">
-                      {isPdf ? (
-                        <div className="w-full h-full bg-muted flex flex-col items-center justify-center">
-                          <FileText size={18} className="text-muted-foreground" />
-                          <span className="text-[8px] text-muted-foreground mt-0.5">PDF</span>
-                        </div>
-                      ) : (
-                        <img src={src} alt="" className="w-full h-full object-cover" />
-                      )}
-                      <button onClick={() => removeImage(i)} className="absolute top-0.5 right-0.5 bg-foreground/70 rounded-full p-0.5">
-                        <X size={9} className="text-background" />
-                      </button>
-                    </div>
-                  );
-                })}
+                {attachments.map((a) => (
+                  <AttachmentChip key={a.id} att={a} onRemove={removeAttachment} />
+                ))}
+              </div>
+            )}
+            {voice.listening && (
+              <div
+                aria-live="polite"
+                className="mb-2 flex items-center gap-2 text-[11px] text-muted-foreground px-2"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-destructive opacity-60 motion-safe:animate-ping" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-destructive" />
+                </span>
+                Listening… {voice.interim && <span className="italic truncate">"{voice.interim}"</span>}
               </div>
             )}
             <div className="flex items-end gap-1.5 sm:gap-2 rounded-2xl border border-border bg-card p-1.5 sm:p-2">
@@ -571,19 +568,36 @@ const GradeContent = () => {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
+                  aria-label="Attach files"
                   className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                  title="Upload files"
+                  title="Attach files"
                 >
-                  <Upload size={16} />
+                  <Paperclip size={16} />
                 </button>
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
+                  aria-label="Take photo"
                   className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   title="Take photo"
                 >
                   <Camera size={16} />
                 </button>
+                {voice.supported && (
+                  <button
+                    type="button"
+                    onClick={voice.toggle}
+                    aria-label={voice.listening ? "Stop voice input" : "Start voice input"}
+                    title={voice.listening ? "Tap to stop" : "Voice input"}
+                    className={`p-2 rounded-xl transition-colors ${
+                      voice.listening
+                        ? "text-destructive bg-destructive/10 hover:bg-destructive/20 motion-safe:animate-pulse"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    }`}
+                  >
+                    {voice.listening ? <MicOff size={16} /> : <Mic size={16} />}
+                  </button>
+                )}
               </div>
               <textarea
                 ref={inputRef}
@@ -602,7 +616,11 @@ const GradeContent = () => {
               />
               <button
                 onClick={handleSend}
-                disabled={sending || (!input.trim() && images.length === 0)}
+                disabled={
+                  sending ||
+                  attachments.some((a) => a.status === "uploading") ||
+                  (!input.trim() && attachments.length === 0)
+                }
                 className="p-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-30 transition-colors shrink-0"
               >
                 {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
@@ -611,8 +629,22 @@ const GradeContent = () => {
             <p className="text-center text-[10px] text-muted-foreground/60 mt-1.5">
               Rydpen AI can make mistakes. Verify important information.
             </p>
-            <input ref={fileInputRef} type="file" accept="image/*,.pdf" multiple onChange={handleImageAdd} className="hidden" />
-            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageAdd} className="hidden" />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,application/pdf,.doc,.docx,.txt"
+              multiple
+              onChange={handleFilesAdd}
+              className="hidden"
+            />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleFilesAdd}
+              className="hidden"
+            />
           </div>
         </div>
       </div>
