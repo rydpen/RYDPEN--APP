@@ -8,6 +8,8 @@ import HeroDemo from "@/components/HeroDemo";
 import RotatingWords from "@/components/RotatingWords";
 import TestimonialsShowcase from "@/components/TestimonialsShowcase";
 import FeatureCard from "@/components/FeatureCard";
+import logoGoogleCloud from "@/assets/logo-google-cloud.jpg";
+import logoKemis from "@/assets/logo-kemis.jpg";
 import { motion, useScroll, useTransform } from "framer-motion";
 
 const features = [
@@ -224,6 +226,49 @@ const Index = () => {
 
           <ScrollReveal>
             <TestimonialsShowcase />
+          </ScrollReveal>
+        </div>
+      </section>
+
+      {/* Integrations / Data delivery partners */}
+      <section className="py-16 sm:py-20 border-b border-border/30">
+        <div className="container mx-auto px-4 sm:px-6">
+          <ScrollReveal>
+            <div className="text-center mb-10 sm:mb-12">
+              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">
+                Integrations
+              </p>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-foreground mb-3">
+                We deliver data to these platforms
+              </h2>
+              <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
+                Seamlessly sync grades, analytics, and reports to the systems your institution already uses — and more.
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <ScrollReveal>
+            <div className="flex flex-wrap items-center justify-center gap-x-10 sm:gap-x-16 gap-y-8 max-w-3xl mx-auto">
+              {[
+                { src: logoGoogleCloud, alt: "Google Cloud" },
+                { src: logoKemis, alt: "KEMIS — Kenya Education Management Information System" },
+              ].map((logo) => (
+                <div
+                  key={logo.alt}
+                  className="group relative grayscale hover:grayscale-0 opacity-70 hover:opacity-100 transition-all duration-300"
+                >
+                  <img
+                    src={logo.src}
+                    alt={logo.alt}
+                    loading="lazy"
+                    className="h-10 sm:h-12 md:h-14 w-auto object-contain transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+              ))}
+              <div className="text-sm sm:text-base text-muted-foreground font-medium px-4 py-2 rounded-full border border-border/60">
+                + more coming soon
+              </div>
+            </div>
           </ScrollReveal>
         </div>
       </section>
