@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
-import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown, FileText } from "lucide-react";
+import { Sparkles, Paperclip, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown, FileText, Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +11,8 @@ import { exportAsPDF, exportAsPPTX, exportAsExcel, shareToWhatsApp } from "@/lib
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useNavigate, Link } from "react-router-dom";
 import { useTypingEffect } from "@/hooks/useTypingEffect";
+import AttachmentChip, { Attachment } from "@/components/AttachmentChip";
+import { useVoiceInput } from "@/hooks/useVoiceInput";
 import {
   DropdownMenu,
   DropdownMenuContent,
