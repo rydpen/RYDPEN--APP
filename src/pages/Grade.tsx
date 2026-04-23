@@ -196,7 +196,12 @@ const GradeContent = () => {
 
   const handleSend = async () => {
     if (!user || sending) return;
-    if (!input.trim() && images.length === 0) return;
+    if (!input.trim() && attachments.length === 0) return;
+    if (voice.listening) voice.stop();
+    if (attachments.some((a) => a.status === "uploading")) {
+      toast({ title: "Still uploading", description: "Please wait for attachments to finish." });
+      return;
+    }
 
     if (usageInfo && !usageInfo.unlimited && usageInfo.remaining !== null && usageInfo.remaining <= 0) {
       toast({
@@ -211,7 +216,10 @@ const GradeContent = () => {
       id: crypto.randomUUID(),
       role: "user",
       content: input.trim(),
-      images: previews.length > 0 ? [...previews] : undefined,
+      images:
+        attachments.length > 0
+          ? attachments.map((a) => a.preview || "").filter(Boolean)
+          : undefined,
     };
 
     const loadingMsg: ChatMessage = {
@@ -223,14 +231,13 @@ const GradeContent = () => {
 
     setMessages((prev) => [...prev, userMsg, loadingMsg]);
     const currentInput = input.trim();
-    const currentImages = [...images];
+    const currentFiles = attachments.map((a) => a.file);
     setInput("");
-    setImages([]);
-    setPreviews([]);
+    setAttachments([]);
     setSending(true);
 
     try {
-      const hasImages = currentImages.length > 0;
+      const hasImages = currentFiles.length > 0;
       const shouldGrade = isGradingRequest(currentInput, hasImages);
 
       if (!shouldGrade && !hasImages) {
@@ -253,7 +260,7 @@ const GradeContent = () => {
         );
       } else {
         const imageUrls: string[] = [];
-        for (const file of currentImages) {
+        for (const file of currentFiles) {
           const ext = file.name.split(".").pop();
           const path = `${user.id}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
           const { error: uploadError } = await supabase.storage.from("assignments").upload(path, file);
@@ -262,7 +269,7 @@ const GradeContent = () => {
         }
 
         const input_type = currentInput && hasImages ? "both" : hasImages ? "image" : "text";
-        const title = currentInput.slice(0, 60) || currentImages[0]?.name || "Untitled Assignment";
+        const title = currentInput.slice(0, 60) || currentFiles[0]?.name || "Untitled Assignment";
 
         const { data: assignment, error: insertError } = await supabase
           .from("assignments")
