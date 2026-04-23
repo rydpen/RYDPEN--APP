@@ -136,13 +136,14 @@ const GradeContent = () => {
     const start = performance.now();
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
-      // ease-out, climb fast then slow, cap at 95 until real done
       const eased = 1 - Math.pow(1 - t, 2);
-      const pct = Math.min(95, eased * 100);
+      const pct = eased * 100;
       setAttachments((prev) =>
         prev.map((a) =>
-          a.id === id && a.status === "uploading" && a.progress < 95
-            ? { ...a, progress: pct }
+          a.id === id && a.status === "uploading"
+            ? t >= 1
+              ? { ...a, progress: 100, status: "done" }
+              : { ...a, progress: pct }
             : a
         )
       );
