@@ -78,8 +78,7 @@ const GradeContent = () => {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [images, setImages] = useState<File[]>([]);
-  const [previews, setPreviews] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -87,6 +86,14 @@ const GradeContent = () => {
   const [usageInfo, setUsageInfo] = useState<{ used: number; limit: number | null; remaining: number | null; unlimited: boolean } | null>(null);
   const [rubrics, setRubrics] = useState<RubricOption[]>([]);
   const [selectedRubric, setSelectedRubric] = useState<RubricOption | null>(null);
+
+  const MAX_FILES = 10;
+  const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+
+  const appendTranscript = useCallback((text: string) => {
+    setInput((prev) => (prev ? prev.trimEnd() + " " + text.trim() : text.trim()));
+  }, []);
+  const voice = useVoiceInput(appendTranscript);
 
   const fetchUsage = async () => {
     try {
