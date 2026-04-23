@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
-import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown, FileText } from "lucide-react";
+import { Sparkles, Paperclip, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown, FileText, Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +11,8 @@ import { exportAsPDF, exportAsPPTX, exportAsExcel, shareToWhatsApp } from "@/lib
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useNavigate, Link } from "react-router-dom";
 import { useTypingEffect } from "@/hooks/useTypingEffect";
+import AttachmentChip, { Attachment } from "@/components/AttachmentChip";
+import { useVoiceInput } from "@/hooks/useVoiceInput";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,8 +78,7 @@ const GradeContent = () => {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [images, setImages] = useState<File[]>([]);
-  const [previews, setPreviews] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -85,6 +86,14 @@ const GradeContent = () => {
   const [usageInfo, setUsageInfo] = useState<{ used: number; limit: number | null; remaining: number | null; unlimited: boolean } | null>(null);
   const [rubrics, setRubrics] = useState<RubricOption[]>([]);
   const [selectedRubric, setSelectedRubric] = useState<RubricOption | null>(null);
+
+  const MAX_FILES = 10;
+  const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+
+  const appendTranscript = useCallback((text: string) => {
+    setInput((prev) => (prev ? prev.trimEnd() + " " + text.trim() : text.trim()));
+  }, []);
+  const voice = useVoiceInput(appendTranscript);
 
   const fetchUsage = async () => {
     try {
@@ -121,18 +130,63 @@ const GradeContent = () => {
     fetchName();
   }, [user]);
 
-  const handleImageAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    const newImages = [...images, ...files].slice(0, 5);
-    setImages(newImages);
-    setPreviews(newImages.map((f) => URL.createObjectURL(f)));
-    e.target.value = "";
+  const simulateProgress = (id: string, sizeBytes: number) => {
+    // Ease-out simulation scaled by file size, capped 1.5–3s
+    const duration = Math.min(3000, Math.max(1500, sizeBytes / 50_000));
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 2);
+      const pct = eased * 100;
+      setAttachments((prev) =>
+        prev.map((a) =>
+          a.id === id && a.status === "uploading"
+            ? t >= 1
+              ? { ...a, progress: 100, status: "done" }
+              : { ...a, progress: pct }
+            : a
+        )
+      );
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   };
 
-  const removeImage = (idx: number) => {
-    const newImages = images.filter((_, i) => i !== idx);
-    setImages(newImages);
-    setPreviews(newImages.map((f) => URL.createObjectURL(f)));
+  const handleFilesAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const currentBytes = attachments.reduce((s, a) => s + a.file.size, 0);
+    const slotsLeft = MAX_FILES - attachments.length;
+    if (slotsLeft <= 0) {
+      toast({ title: "Attachment limit", description: `Maximum ${MAX_FILES} files per message.`, variant: "destructive" });
+      return;
+    }
+    const accepted = files.slice(0, slotsLeft);
+    const newTotal = currentBytes + accepted.reduce((s, f) => s + f.size, 0);
+    if (newTotal > MAX_TOTAL_BYTES) {
+      toast({ title: "Files too large", description: "Combined size exceeds 50MB.", variant: "destructive" });
+      return;
+    }
+
+    const newAtts: Attachment[] = accepted.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined,
+      progress: 0,
+      status: "uploading",
+    }));
+    setAttachments((prev) => [...prev, ...newAtts]);
+    newAtts.forEach((a) => simulateProgress(a.id, a.file.size));
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachments((prev) => {
+      const target = prev.find((a) => a.id === id);
+      if (target?.preview) URL.revokeObjectURL(target.preview);
+      return prev.filter((a) => a.id !== id);
+    });
   };
 
   const isGradingRequest = (text: string, hasImages: boolean): boolean => {
@@ -143,7 +197,12 @@ const GradeContent = () => {
 
   const handleSend = async () => {
     if (!user || sending) return;
-    if (!input.trim() && images.length === 0) return;
+    if (!input.trim() && attachments.length === 0) return;
+    if (voice.listening) voice.stop();
+    if (attachments.some((a) => a.status === "uploading")) {
+      toast({ title: "Still uploading", description: "Please wait for attachments to finish." });
+      return;
+    }
 
     if (usageInfo && !usageInfo.unlimited && usageInfo.remaining !== null && usageInfo.remaining <= 0) {
       toast({
@@ -158,7 +217,10 @@ const GradeContent = () => {
       id: crypto.randomUUID(),
       role: "user",
       content: input.trim(),
-      images: previews.length > 0 ? [...previews] : undefined,
+      images:
+        attachments.length > 0
+          ? attachments.map((a) => a.preview || "").filter(Boolean)
+          : undefined,
     };
 
     const loadingMsg: ChatMessage = {
@@ -170,14 +232,13 @@ const GradeContent = () => {
 
     setMessages((prev) => [...prev, userMsg, loadingMsg]);
     const currentInput = input.trim();
-    const currentImages = [...images];
+    const currentFiles = attachments.map((a) => a.file);
     setInput("");
-    setImages([]);
-    setPreviews([]);
+    setAttachments([]);
     setSending(true);
 
     try {
-      const hasImages = currentImages.length > 0;
+      const hasImages = currentFiles.length > 0;
       const shouldGrade = isGradingRequest(currentInput, hasImages);
 
       if (!shouldGrade && !hasImages) {
@@ -200,7 +261,7 @@ const GradeContent = () => {
         );
       } else {
         const imageUrls: string[] = [];
-        for (const file of currentImages) {
+        for (const file of currentFiles) {
           const ext = file.name.split(".").pop();
           const path = `${user.id}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
           const { error: uploadError } = await supabase.storage.from("assignments").upload(path, file);
@@ -209,7 +270,7 @@ const GradeContent = () => {
         }
 
         const input_type = currentInput && hasImages ? "both" : hasImages ? "image" : "text";
-        const title = currentInput.slice(0, 60) || currentImages[0]?.name || "Untitled Assignment";
+        const title = currentInput.slice(0, 60) || currentFiles[0]?.name || "Untitled Assignment";
 
         const { data: assignment, error: insertError } = await supabase
           .from("assignments")
@@ -484,26 +545,23 @@ const GradeContent = () => {
                 </span>
               )}
             </div>
-            {previews.length > 0 && (
+            {attachments.length > 0 && (
               <div className="flex gap-1.5 mb-2 overflow-x-auto pb-1">
-                {previews.map((src, i) => {
-                  const isPdf = images[i]?.type === "application/pdf" || images[i]?.name?.toLowerCase().endsWith(".pdf");
-                  return (
-                    <div key={i} className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border border-border flex-shrink-0">
-                      {isPdf ? (
-                        <div className="w-full h-full bg-muted flex flex-col items-center justify-center">
-                          <FileText size={18} className="text-muted-foreground" />
-                          <span className="text-[8px] text-muted-foreground mt-0.5">PDF</span>
-                        </div>
-                      ) : (
-                        <img src={src} alt="" className="w-full h-full object-cover" />
-                      )}
-                      <button onClick={() => removeImage(i)} className="absolute top-0.5 right-0.5 bg-foreground/70 rounded-full p-0.5">
-                        <X size={9} className="text-background" />
-                      </button>
-                    </div>
-                  );
-                })}
+                {attachments.map((a) => (
+                  <AttachmentChip key={a.id} att={a} onRemove={removeAttachment} />
+                ))}
+              </div>
+            )}
+            {voice.listening && (
+              <div
+                aria-live="polite"
+                className="mb-2 flex items-center gap-2 text-[11px] text-muted-foreground px-2"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-destructive opacity-60 motion-safe:animate-ping" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-destructive" />
+                </span>
+                Listening… {voice.interim && <span className="italic truncate">"{voice.interim}"</span>}
               </div>
             )}
             <div className="flex items-end gap-1.5 sm:gap-2 rounded-2xl border border-border bg-card p-1.5 sm:p-2">
@@ -511,19 +569,36 @@ const GradeContent = () => {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
+                  aria-label="Attach files"
                   className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                  title="Upload files"
+                  title="Attach files"
                 >
-                  <Upload size={16} />
+                  <Paperclip size={16} />
                 </button>
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
+                  aria-label="Take photo"
                   className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   title="Take photo"
                 >
                   <Camera size={16} />
                 </button>
+                {voice.supported && (
+                  <button
+                    type="button"
+                    onClick={voice.toggle}
+                    aria-label={voice.listening ? "Stop voice input" : "Start voice input"}
+                    title={voice.listening ? "Tap to stop" : "Voice input"}
+                    className={`p-2 rounded-xl transition-colors ${
+                      voice.listening
+                        ? "text-destructive bg-destructive/10 hover:bg-destructive/20 motion-safe:animate-pulse"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    }`}
+                  >
+                    {voice.listening ? <MicOff size={16} /> : <Mic size={16} />}
+                  </button>
+                )}
               </div>
               <textarea
                 ref={inputRef}
@@ -542,7 +617,11 @@ const GradeContent = () => {
               />
               <button
                 onClick={handleSend}
-                disabled={sending || (!input.trim() && images.length === 0)}
+                disabled={
+                  sending ||
+                  attachments.some((a) => a.status === "uploading") ||
+                  (!input.trim() && attachments.length === 0)
+                }
                 className="p-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-30 transition-colors shrink-0"
               >
                 {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
@@ -551,8 +630,22 @@ const GradeContent = () => {
             <p className="text-center text-[10px] text-muted-foreground/60 mt-1.5">
               Rydpen AI can make mistakes. Verify important information.
             </p>
-            <input ref={fileInputRef} type="file" accept="image/*,.pdf" multiple onChange={handleImageAdd} className="hidden" />
-            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageAdd} className="hidden" />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,application/pdf,.doc,.docx,.txt"
+              multiple
+              onChange={handleFilesAdd}
+              className="hidden"
+            />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleFilesAdd}
+              className="hidden"
+            />
           </div>
         </div>
       </div>
