@@ -130,18 +130,62 @@ const GradeContent = () => {
     fetchName();
   }, [user]);
 
-  const handleImageAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    const newImages = [...images, ...files].slice(0, 5);
-    setImages(newImages);
-    setPreviews(newImages.map((f) => URL.createObjectURL(f)));
-    e.target.value = "";
+  const simulateProgress = (id: string, sizeBytes: number) => {
+    // Ease-out simulation scaled by file size, capped 1.5–3s
+    const duration = Math.min(3000, Math.max(1500, sizeBytes / 50_000));
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      // ease-out, climb fast then slow, cap at 95 until real done
+      const eased = 1 - Math.pow(1 - t, 2);
+      const pct = Math.min(95, eased * 100);
+      setAttachments((prev) =>
+        prev.map((a) =>
+          a.id === id && a.status === "uploading" && a.progress < 95
+            ? { ...a, progress: pct }
+            : a
+        )
+      );
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   };
 
-  const removeImage = (idx: number) => {
-    const newImages = images.filter((_, i) => i !== idx);
-    setImages(newImages);
-    setPreviews(newImages.map((f) => URL.createObjectURL(f)));
+  const handleFilesAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const currentBytes = attachments.reduce((s, a) => s + a.file.size, 0);
+    const slotsLeft = MAX_FILES - attachments.length;
+    if (slotsLeft <= 0) {
+      toast({ title: "Attachment limit", description: `Maximum ${MAX_FILES} files per message.`, variant: "destructive" });
+      return;
+    }
+    const accepted = files.slice(0, slotsLeft);
+    const newTotal = currentBytes + accepted.reduce((s, f) => s + f.size, 0);
+    if (newTotal > MAX_TOTAL_BYTES) {
+      toast({ title: "Files too large", description: "Combined size exceeds 50MB.", variant: "destructive" });
+      return;
+    }
+
+    const newAtts: Attachment[] = accepted.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined,
+      progress: 0,
+      status: "uploading",
+    }));
+    setAttachments((prev) => [...prev, ...newAtts]);
+    newAtts.forEach((a) => simulateProgress(a.id, a.file.size));
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachments((prev) => {
+      const target = prev.find((a) => a.id === id);
+      if (target?.preview) URL.revokeObjectURL(target.preview);
+      return prev.filter((a) => a.id !== id);
+    });
   };
 
   const isGradingRequest = (text: string, hasImages: boolean): boolean => {
