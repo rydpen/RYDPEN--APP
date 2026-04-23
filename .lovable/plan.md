@@ -1,78 +1,77 @@
-## Restructure Pricing: Schools-First, Teachers Self-Serve
 
-Rework the pricing page to reflect the real Kenyan market: institutions are the primary buyers (with activation codes, no corporate email required), and individual teachers get a lighter self-serve tier so they're never locked out.
 
-### New pricing structure (5 → 4 tiers, reordered)
+## Add Voice Input + Multi-File Attach with Progress to AI Grading Chat
 
-The page reframes around **two clear audiences**: Teachers (self-serve, top of page) and Schools (institutional, emphasized as primary).
+Upgrade the `/grade` chat input bar so teachers can speak instead of typing, attach multiple files (PDFs, docs, images) at once, and see a clear upload-to-100% progress indicator per file.
 
-**Teacher tiers — self-serve, individual signup**
+### 1. Voice input (speech-to-text)
 
-1. **Free Trial** (was "Explorer") ( make that after 2 submission that account is lock out and not able to use again again until next month ) 
-  - KES 0 · 2 submissions/month · no card
-  - Basic feedback, 1 classroom, AI chat 10 msgs/mo
-  - CTA: "Start free" → `/auth`
-2. **Teacher** (replaces "Credits" + "Pro Teacher" — simpler)
-  - KES 300 / month · ~$ USD · 100 submissions included
-  - Tagline: "For individual teachers whose school hasn't joined yet"
-  - All grading types, OCR, full AI feedback, unlimited assistant, analytics + export, up to 5 classrooms
-  - Extra submissions: KES 50 each
-  - Optional credit packs (kept, collapsed under "Need fewer? Buy credits"): 10/50/100/250 packs at the existing prices — credits never expire
-  - CTA: "Get Teacher" → `/auth`
+In `src/pages/Grade.tsx`:
 
-**School tiers — primary target, highlighted**
+- Add a **mic button** next to the attach button in the input bar.
+- Use the browser's built-in **Web Speech API** (`window.SpeechRecognition || window.webkitSpeechRecognition`) — no API keys, no extra cost, works offline-ish in Chrome/Edge/Safari.
+  - Continuous + interim results so the textarea fills in live as the teacher speaks.
+  - Language defaults to `en-US` (works for Kenyan English; can be expanded later).
+- Mic button states:
+  - **Idle**: outline mic icon.
+  - **Listening**: filled red pulsing mic, subtle ring animation, tooltip "Tap to stop".
+  - **Unsupported**: hidden + small toast on first hover ("Voice input not supported in this browser — try Chrome").
+- Click again or press Esc to stop. Final transcript is appended to whatever is already in the textarea (so users can dictate, edit, then send).
+- Auto-stops after 60s of silence to save battery.
+- Respects `prefers-reduced-motion` — no pulse animation in that case.
 
-3. **School** (replaces "Department") — **highlighted as recommended**
-  - KES 9,000 / month · ~$70 USD · 1,200 submissions pooled · 5–10 teachers
-  - Tagline: "Most schools start here"
-  - **NEW: "Activation codes for teachers — no corporate email required"** (called out as a feature bullet)
-  - Everything in Teacher, plus: pooled submissions, teacher accounts via activation codes, LMS sync (Canvas/Moodle/Blackboard), CBC/IGCSE/A-Level alignment, multi-course planning, admin analytics
-  - Extra submissions: KES 40 each
-  - CTA: "Get School license" → `/contact`
-4. **Institution** (kept, refined)
-  - Custom 
-  For enterprise-grade security & controls
-  - Universities, colleges, school networks
-  - Everything in School, plus: per-seat pricing, SSO + LTI 1.3, audit logs, dedicated onboarding, SLA, FERPA docs, custom curriculum frameworks, **bulk activation codes for entire campuses**
-  - Everything in Pro
-  - Custom seat limits
-  - Data warehouse connections
-  - Dedicated support
-  - Custom groups
-  - CTA: "Contact sales" → `/contact`
+### 2. Attach icon + multi-file upload
 
-### Visual / structural changes to `src/pages/Pricing.tsx`
+In `src/pages/Grade.tsx` (and `src/components/GradeSubmission.tsx` if used on dashboard):
 
-- **Audience section headers** above the grid:
-  - "For Teachers" (2 cards) — muted intro: "Start free, upgrade when you need volume"
-  - "For Schools & Institutions" (2 cards) — bolder intro: "Our primary focus. Built for the realities of Kenyan schools — no corporate email needed."
-- Grid changes from `xl:grid-cols-5` → `md:grid-cols-2` per audience section (cleaner, more breathing room).
-- **Highlight School tier** with the existing `highlighted` treatment (primary border + ring) instead of the Pro Teacher card.
-- **"How school activation works" callout band** between the two audience sections — 3 short steps with icons:
-  1. School purchases an institutional license
-  2. We generate unique activation codes/links for teachers
-  3. Teachers activate accounts using the code — any email works (Gmail, Yahoo, personal — all fine)
-- Move credit-pack table out of the main card flow into a small **collapsible "Prefer pay-as-you-go credits?" panel** under the Teacher tier so it doesn't compete visually.
+- Replace the current upload icon with **`Paperclip`** from `lucide-react` (industry-standard "attach" affordance, like Gmail/Slack/ChatGPT).
+- Tooltip: "Attach files".
+- File input changes:
+  - `accept="image/*,application/pdf,.doc,.docx,.txt"` — images, PDFs, Word, plain text.
+  - `multiple` already on; raise visible cap from current limit to **10 files per message** (matches Lovable's own upload cap).
+  - Total combined size cap: 50 MB (toast + reject if exceeded).
+- Show a **horizontal scrollable strip of attachment chips** above the input bar:
+  - Each chip: small thumbnail (image preview) or file-type icon (`FileText` for PDF/doc, `Image` for images), filename (truncated to ~18 chars), file size, remove `X` button.
+  - Click chip → opens preview (image) or just the filename tooltip (docs).
 
-### FAQ updates
+### 3. Simulated upload progress to 100%
 
-- **Add**: "Do teachers at our school need corporate email?" → "No. Schools receive activation codes/links that work with any email — Gmail, Yahoo, personal accounts. We built this for the realities of Kenyan schools."
-- **Add**: "How do school activation codes work?" → Brief explanation of the purchase → code generation → teacher activation flow.
-- **Add**: "What if my school hasn't bought in yet?" → "Use the Teacher plan. When your school joins, we'll migrate your account to the institutional license and credit any unused balance."
-- **Keep**: existing FAQs on accuracy, curricula, security, credits, plan switching, Symphony pipeline.
+For each attached file, show a real-feeling progress bar inside its chip:
 
-### Copy / hero updates
+- On file select, immediately start an animated progress bar (0 → 100%) using `framer-motion` or a simple `requestAnimationFrame` loop.
+- For files that genuinely upload (to Supabase storage in `GradeSubmission.tsx`), wire the **real** Supabase upload progress where available; otherwise simulate with an ease-out curve over ~1.5–3s scaled by file size:
+  - 0–70% in ~60% of the time (fast),
+  - 70–95% slows down,
+  - jumps to 100% the moment the actual upload resolves.
+- States visualised on each chip:
+  - **Uploading**: thin progress bar at bottom of chip + `%` overlay.
+  - **Done**: green check icon, bar fades out.
+  - **Failed**: red border + retry icon (click to retry that single file).
+- Uses existing `Progress` component (`src/components/ui/progress.tsx`) styled compactly.
 
-- Subheadline under "Simple, transparent pricing" changes to: "Built for schools, friendly to teachers. Start free, scale with your institution — no corporate email required."
+### 4. Send button behaviour
+
+- Send is disabled while any attachment is still uploading (button shows spinner).
+- Once all reach 100%, send activates automatically.
+- If user is dictating, send button shows mic-pulse instead of spinner — pressing it stops the mic AND sends.
+
+### 5. Accessibility & polish
+
+- Mic and attach buttons have proper `aria-label`s.
+- Keyboard: `Alt+M` toggles mic, `Alt+A` opens file picker.
+- Screen-reader live region announces "Listening…", "Heard: <last interim>", "Upload complete: filename".
+- All new UI uses existing tokens (no new colors).
 
 ### Files touched
 
-- `src/pages/Pricing.tsx` — restructure plans array, add audience sections, activation-flow callout, collapsible credits panel, updated FAQs.
+- `src/pages/Grade.tsx` — mic button, voice hook integration, paperclip icon, multi-file chips with progress, send-button state machine.
+- `src/components/GradeSubmission.tsx` — same paperclip + progress treatment for the dashboard form (raise to 10 files, add per-file progress).
+- `src/hooks/useVoiceInput.ts` — **new**, wraps Web Speech API with start/stop/transcript/interim/error/supported.
+- `src/components/AttachmentChip.tsx` — **new**, reusable chip with thumbnail, name, size, progress bar, remove/retry.
 
 ### Out of scope
 
-- No backend changes (activation-code system is described as a feature/promise; building it is a separate project).
-- No changes to `/auth`, `/contact`, dashboard, or memory files (will update `mem://business/pricing-model` after implementation).
-- No new assets or icon additions beyond `lucide-react` icons already in use.
+- No ElevenLabs / paid STT — Web Speech API is free, no key needed, good enough for note-style dictation. (We can upgrade to ElevenLabs `scribe_v2_realtime` later if accuracy in noisy classrooms becomes an issue.)
+- No backend changes to `grade-assignment` edge function — it already accepts multiple image URLs; PDFs/docs will be uploaded to the same `assignments` storage bucket and passed through as additional `image_urls` (PDFs are handled by the existing Gemini OCR path).
+- No changes to pricing, auth, dashboard analytics, or memory.
 
-**another thing make sure you also  solve pages are not loading well when user click on a sections it does not load well untill user refresh the page is when pages load well** 
