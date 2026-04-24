@@ -625,21 +625,25 @@ const GradeContent = () => {
                 >
                   <Camera size={16} />
                 </button>
-                {voice.supported && (
-                  <button
-                    type="button"
-                    onClick={voice.toggle}
-                    aria-label={voice.listening ? "Stop voice input" : "Start voice input"}
-                    title={voice.listening ? "Tap to stop" : "Voice input"}
-                    className={`p-2 rounded-xl transition-colors ${
-                      voice.listening
-                        ? "text-destructive bg-destructive/10 hover:bg-destructive/20 motion-safe:animate-pulse"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                    }`}
-                  >
-                    {voice.listening ? <MicOff size={16} /> : <Mic size={16} />}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handleMicClick}
+                  aria-label={voice.listening ? "Stop voice input" : "Voice input"}
+                  title={
+                    voice.listening
+                      ? "Tap to stop"
+                      : voice.supported
+                      ? "Voice input"
+                      : "Voice input (type instead)"
+                  }
+                  className={`p-2 rounded-xl transition-colors ${
+                    voice.listening
+                      ? "text-destructive bg-destructive/10 hover:bg-destructive/20 motion-safe:animate-pulse"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {voice.listening ? <MicOff size={16} /> : <Mic size={16} />}
+                </button>
               </div>
               <textarea
                 ref={inputRef}
