@@ -25,6 +25,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import NotFound from "./pages/NotFound";
 import Unsubscribe from "./pages/Unsubscribe";
 import ScrollToTop from "@/components/ScrollToTop";
+import OnboardingGate from "@/components/OnboardingGate";
 
 const queryClient = new QueryClient();
 
@@ -59,6 +60,7 @@ const AppLayout = () => {
   return (
     <>
       <ScrollToTop />
+      <OnboardingGate />
       {!isGradePage && <Navbar />}
       <AnimatedRoutes />
       {!isGradePage && <Footer />}
