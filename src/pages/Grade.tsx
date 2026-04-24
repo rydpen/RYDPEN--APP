@@ -694,6 +694,45 @@ const GradeContent = () => {
           </div>
         </div>
       </div>
+      {/* Voice fallback: type your note when speech recognition isn't available */}
+      <Dialog open={voiceFallbackOpen} onOpenChange={setVoiceFallbackOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mic size={18} /> Voice note
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {voice.supported
+              ? "The mic isn't working right now — type or paste what you wanted to say and we'll add it to your message."
+              : "Speech recognition isn't supported in this browser. Type or paste your note below and we'll add it to your message."}
+          </p>
+          <Textarea
+            value={voiceDraft}
+            onChange={(e) => setVoiceDraft(e.target.value)}
+            placeholder="Type your note here…"
+            className="min-h-[140px]"
+            autoFocus
+          />
+          <DialogFooter className="gap-2 sm:gap-2">
+            {voice.supported && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setVoiceFallbackOpen(false);
+                  setTimeout(() => voice.start(), 150);
+                }}
+              >
+                <Mic size={14} /> Try mic again
+              </Button>
+            )}
+            <Button type="button" onClick={insertVoiceDraft} disabled={!voiceDraft.trim()}>
+              Insert into message
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
