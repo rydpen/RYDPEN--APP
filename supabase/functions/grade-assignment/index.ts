@@ -198,9 +198,25 @@ async function buildTeacherContext(supabase: any, userId: string): Promise<strin
   const parts: string[] = [];
 
   // 1. Teacher profile
-  const { data: profile } = await supabase.from("profiles").select("display_name, institution, role").eq("user_id", userId).single();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("display_name, institution, role, school_name, subjects, grade_levels, feedback_language")
+    .eq("user_id", userId)
+    .single();
   if (profile) {
-    parts.push(`## Teacher Profile\n- Name: ${profile.display_name || "Unknown"}\n- Institution: ${profile.institution || "Not set"}\n- Role: ${profile.role || "teacher"}`);
+    const subjects = (profile.subjects && profile.subjects.length) ? profile.subjects.join(", ") : "Not set";
+    const grades = (profile.grade_levels && profile.grade_levels.length) ? profile.grade_levels.join(", ") : "Not set";
+    const language = profile.feedback_language || "English";
+    parts.push(
+      `## Teacher Profile\n` +
+      `- Name: ${profile.display_name || "Unknown"}\n` +
+      `- School: ${profile.school_name || profile.institution || "Not set"}\n` +
+      `- Role: ${profile.role || "teacher"}\n` +
+      `- Subjects taught: ${subjects}\n` +
+      `- Grade levels: ${grades}\n` +
+      `- Preferred feedback language: ${language}\n\n` +
+      `IMPORTANT: Write all student-facing feedback (comments, suggestions, summaries) in **${language}** unless the teacher explicitly asks otherwise. Tailor examples and references to the teacher's subjects and grade levels above.`
+    );
   }
 
   // 2. Recent grading results with assignment details (last 50)

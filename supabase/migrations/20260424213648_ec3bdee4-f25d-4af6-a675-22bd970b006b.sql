@@ -1,0 +1,6 @@
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS school_name TEXT,
+  ADD COLUMN IF NOT EXISTS subjects TEXT[] NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS grade_levels TEXT[] NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS feedback_language TEXT NOT NULL DEFAULT 'English',
+  ADD COLUMN IF NOT EXISTS onboarding_completed_at TIMESTAMPTZ;
