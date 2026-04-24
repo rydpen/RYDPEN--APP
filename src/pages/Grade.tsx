@@ -13,6 +13,8 @@ import { useNavigate, Link } from "react-router-dom";
 import { useTypingEffect } from "@/hooks/useTypingEffect";
 import AttachmentChip, { Attachment } from "@/components/AttachmentChip";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -94,6 +96,45 @@ const GradeContent = () => {
     setInput((prev) => (prev ? prev.trimEnd() + " " + text.trim() : text.trim()));
   }, []);
   const voice = useVoiceInput(appendTranscript);
+
+  // Manual voice-note fallback when speech recognition is unavailable or fails
+  const [voiceFallbackOpen, setVoiceFallbackOpen] = useState(false);
+  const [voiceDraft, setVoiceDraft] = useState("");
+
+  // If recognition errors out, surface a friendly fallback editor instead of the raw error.
+  useEffect(() => {
+    if (voice.error && voice.error !== "unsupported") {
+      const reason =
+        voice.error === "not-allowed"
+          ? "Microphone access was blocked."
+          : voice.error === "no-speech"
+          ? "We didn't catch any speech."
+          : voice.error === "audio-capture"
+          ? "No microphone was detected."
+          : "Speech recognition isn't working right now.";
+      toast({
+        title: "Voice input unavailable",
+        description: reason + " You can type your note instead.",
+      });
+      setVoiceFallbackOpen(true);
+      voice.clearError();
+    }
+  }, [voice.error]);
+
+  const handleMicClick = () => {
+    if (!voice.supported) {
+      setVoiceFallbackOpen(true);
+      return;
+    }
+    voice.toggle();
+  };
+
+  const insertVoiceDraft = () => {
+    const text = voiceDraft.trim();
+    if (text) appendTranscript(text);
+    setVoiceDraft("");
+    setVoiceFallbackOpen(false);
+  };
 
   const fetchUsage = async () => {
     try {
