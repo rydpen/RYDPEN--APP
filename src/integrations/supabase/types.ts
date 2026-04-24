@@ -59,6 +59,42 @@ export type Database = {
         }
         Relationships: []
       }
+      demo_bookings: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          institution: string | null
+          name: string
+          notes: string | null
+          slot_date: string
+          slot_time: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          institution?: string | null
+          name: string
+          notes?: string | null
+          slot_date: string
+          slot_time: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          institution?: string | null
+          name?: string
+          notes?: string | null
+          slot_date?: string
+          slot_time?: string
+          status?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string

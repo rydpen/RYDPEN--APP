@@ -1,77 +1,96 @@
+## Three improvements: voice fallback, smoother page loads, redesigned Contact
 
+### 1. Voice fallback — manual transcript editor
 
-## Add Voice Input + Multi-File Attach with Progress to AI Grading Chat
+In `src/pages/Grade.tsx` + `src/hooks/useVoiceInput.ts`:
 
-Upgrade the `/grade` chat input bar so teachers can speak instead of typing, attach multiple files (PDFs, docs, images) at once, and see a clear upload-to-100% progress indicator per file.
+- Track `error` state in `useVoiceInput` (capture `event.error` from `onerror`: `not-allowed`, `no-speech`, `audio-capture`, `network`, or "unsupported").
+- When the mic button is clicked and either (a) Web Speech API is unsupported, or (b) recognition errors out, open a **Voice Note dialog** (`Dialog` from shadcn) with:
+  - A large `Textarea` titled "Type or paste what you wanted to say" with placeholder explaining the mic isn't available right now.
+  - Helper line: "Speech recognition isn't working in this browser — type your note and we'll add it to the chat."
+  - Optional secondary "Try mic again" button (only when previous attempt failed, not when fully unsupported).
+  - Primary "Insert into message" button → appends the text to the current `input` state and closes the dialog.
+- Toast a friendly explanation (not a raw error) the first time recognition fails, then open the dialog automatically.
+- Keep the existing working mic flow untouched when recognition succeeds.
 
-### 1. Voice input (speech-to-text)
+### 2. Fix "pages don't load until refresh"
 
-In `src/pages/Grade.tsx`:
+Root cause: `PageTransition` uses `initial={{ opacity: 0 }}` with `AnimatePresence mode="wait"` — when the exit animation of one page overlaps a slow-mounting next page (lazy data, scroll-reveal observers initialising), the new page can appear blank momentarily and feel "broken" until refresh.
 
-- Add a **mic button** next to the attach button in the input bar.
-- Use the browser's built-in **Web Speech API** (`window.SpeechRecognition || window.webkitSpeechRecognition`) — no API keys, no extra cost, works offline-ish in Chrome/Edge/Safari.
-  - Continuous + interim results so the textarea fills in live as the teacher speaks.
-  - Language defaults to `en-US` (works for Kenyan English; can be expanded later).
-- Mic button states:
-  - **Idle**: outline mic icon.
-  - **Listening**: filled red pulsing mic, subtle ring animation, tooltip "Tap to stop".
-  - **Unsupported**: hidden + small toast on first hover ("Voice input not supported in this browser — try Chrome").
-- Click again or press Esc to stop. Final transcript is appended to whatever is already in the textarea (so users can dictate, edit, then send).
-- Auto-stops after 60s of silence to save battery.
-- Respects `prefers-reduced-motion` — no pulse animation in that case.
+Fixes in `src/components/PageTransition.tsx` and `src/App.tsx`:
 
-### 2. Attach icon + multi-file upload
+- Shorten transition (`duration: 0.2`) and remove `y` offset so content is visible immediately even mid-animation.
+- Add `key={location.pathname}` already exists — also wrap each page render so `initial={false}` on first paint of a route prevents the blank flash.
+- In `ScrollToTop`, also call `window.scrollTo(0,0)` synchronously **before** paint using `useLayoutEffect` so new pages never inherit prior scroll.
+- Audit `ScrollReveal` usages (Contact, Pricing, Index): ensure the initial hidden state has a fallback — if `IntersectionObserver` hasn't fired by mount, items remain `opacity-0`. Add a `useEffect` safety timer (200ms) that force-reveals if observer hasn't fired yet, OR use `triggerOnce` with `rootMargin` so above-the-fold content reveals immediately.
 
-In `src/pages/Grade.tsx` (and `src/components/GradeSubmission.tsx` if used on dashboard):
+### 3. Redesign Contact page (3-card hub + custom booking)
 
-- Replace the current upload icon with **`Paperclip`** from `lucide-react` (industry-standard "attach" affordance, like Gmail/Slack/ChatGPT).
-- Tooltip: "Attach files".
-- File input changes:
-  - `accept="image/*,application/pdf,.doc,.docx,.txt"` — images, PDFs, Word, plain text.
-  - `multiple` already on; raise visible cap from current limit to **10 files per message** (matches Lovable's own upload cap).
-  - Total combined size cap: 50 MB (toast + reject if exceeded).
-- Show a **horizontal scrollable strip of attachment chips** above the input bar:
-  - Each chip: small thumbnail (image preview) or file-type icon (`FileText` for PDF/doc, `Image` for images), filename (truncated to ~18 chars), file size, remove `X` button.
-  - Click chip → opens preview (image) or just the filename tooltip (docs).
+Rewrite `src/pages/Contact.tsx` from scratch:
 
-### 3. Simulated upload progress to 100%
+**Layout:**
 
-For each attached file, show a real-feeling progress bar inside its chip:
+```text
+[Hero: "Get in touch" + subtitle]
 
-- On file select, immediately start an animated progress bar (0 → 100%) using `framer-motion` or a simple `requestAnimationFrame` loop.
-- For files that genuinely upload (to Supabase storage in `GradeSubmission.tsx`), wire the **real** Supabase upload progress where available; otherwise simulate with an ease-out curve over ~1.5–3s scaled by file size:
-  - 0–70% in ~60% of the time (fast),
-  - 70–95% slows down,
-  - jumps to 100% the moment the actual upload resolves.
-- States visualised on each chip:
-  - **Uploading**: thin progress bar at bottom of chip + `%` overlay.
-  - **Done**: green check icon, bar fades out.
-  - **Failed**: red border + retry icon (click to retry that single file).
-- Uses existing `Progress` component (`src/components/ui/progress.tsx`) styled compactly.
+[3 cards in a responsive grid: 1 col mobile, 3 cols md+]
+ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+ │  Calendar    │ │  Mail        │ │  WhatsApp    │
+ │  Book a Demo │ │  Send Message│ │  WhatsApp    │
+ │  Schedule a  │ │  Have a      │ │  Get instant │
+ │  personalized│ │  question?   │ │  support via │
+ │  demo and    │ │  Fill out our│ │  WhatsApp    │
+ │  onboarding  │ │  contact form│ │              │
+ │  [Book Demo] │ │  [Go to Form]│ │  [Chat with] │
+ └──────────────┘ └──────────────┘ └──────────────┘
 
-### 4. Send button behaviour
+[Office info row: "Kenya Office: 124 Manyani E Rd, Nairobi"
+ + "WhatsApp: +254792729748"]
 
-- Send is disabled while any attachment is still uploading (button shows spinner).
-- Once all reach 100%, send activates automatically.
-- If user is dictating, send button shows mic-pulse instead of spinner — pressing it stops the mic AND sends.
+[#contact-form anchor]
+[Existing contact form (kept, scrolled to when "Go to Form" clicked)]
 
-### 5. Accessibility & polish
+[#book-demo anchor]
+[Custom booking modal trigger, see below]
+```
 
-- Mic and attach buttons have proper `aria-label`s.
-- Keyboard: `Alt+M` toggles mic, `Alt+A` opens file picker.
-- Screen-reader live region announces "Listening…", "Heard: <last interim>", "Upload complete: filename".
-- All new UI uses existing tokens (no new colors).
+**Card actions:**
 
-### Files touched
+- **Book Demo** → opens custom `BookDemoDialog` (replaces Cal.com iframe).
+- **Send Message** → smooth-scrolls to `#contact-form`.
+- **WhatsApp** → opens `https://wa.me/254792729748?text=Hi%20Rydpen%2C%20I%27d%20like%20to%20learn%20more` in a new tab.
 
-- `src/pages/Grade.tsx` — mic button, voice hook integration, paperclip icon, multi-file chips with progress, send-button state machine.
-- `src/components/GradeSubmission.tsx` — same paperclip + progress treatment for the dashboard form (raise to 10 files, add per-file progress).
-- `src/hooks/useVoiceInput.ts` — **new**, wraps Web Speech API with start/stop/transcript/interim/error/supported.
-- `src/components/AttachmentChip.tsx` — **new**, reusable chip with thumbnail, name, size, progress bar, remove/retry.
+**Custom Book Demo flow (replaces Cal.com):**
+
+- New component `src/components/BookDemoDialog.tsx`:
+  1. Step 1 — pick a date (shadcn `Calendar`, disable past dates and weekends).
+  2. Step 2 — pick a time slot (fixed grid: 09:00, 10:00, 11:00, 14:00, 15:00, 16:00 EAT; greyed out if already taken).
+  3. Step 3 — name, email, institution, optional notes.
+  4. Submit → inserts row into a new `demo_bookings` table and triggers an email to you.
+- Confirmation screen: "You're booked for {date} at {time} EAT. We'll send you a calendar invite shortly."
+
+**Backend (new):**
+
+- Migration: `demo_bookings` table
+  - `id uuid pk`, `name text`, `email text`, `institution text`, `notes text`, `slot_date date`, `slot_time time`, `created_at timestamptz default now()`
+  - RLS: anyone can `insert`; only admins (existing `has_role` pattern via memory) can `select`.
+- New edge function `send-demo-booking`:
+  - Receives booking payload, inserts row, then calls existing `send-transactional-email` to notify `hello@rydpen.com` (and a confirmation to the booker).
+- Booked-slots query: dialog fetches taken slots for the selected date via `read_query`-style select to disable conflicting time buttons.
+
+**Files changed:**
+
+- `src/pages/Contact.tsx` — full rewrite.
+- `src/components/BookDemoDialog.tsx` — new.
+- `src/components/PageTransition.tsx` — shorter, gentler transition.
+- `src/components/ScrollToTop.tsx` — `useLayoutEffect`.
+- `src/components/ScrollReveal.tsx` — observer-fallback timer.
+- `src/hooks/useVoiceInput.ts` — expose `error`.
+- `src/pages/Grade.tsx` — voice fallback dialog wired to mic button.
+- New migration for `demo_bookings` + RLS.
+- New edge function `supabase/functions/send-demo-booking/index.ts`.
 
 ### Out of scope
 
-- No ElevenLabs / paid STT — Web Speech API is free, no key needed, good enough for note-style dictation. (We can upgrade to ElevenLabs `scribe_v2_realtime` later if accuracy in noisy classrooms becomes an issue.)
-- No backend changes to `grade-assignment` edge function — it already accepts multiple image URLs; PDFs/docs will be uploaded to the same `assignments` storage bucket and passed through as additional `image_urls` (PDFs are handled by the existing Gemini OCR path).
-- No changes to pricing, auth, dashboard analytics, or memory.
-
+- No real Google/Outlook calendar invite generation (just an email with the slot details — true ICS attachment can be added later).
+- No changes to pricing, dashboard, or memory in this pass (will update `mem://integrations/booking-system` after implementation since Cal.com is being replaced) if possible you can still add cal but not the ay we had add it previously because its bad they its that is reason we are changing .
