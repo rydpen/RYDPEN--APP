@@ -1,13 +1,26 @@
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { User, Mail, Building, Camera, Save, ArrowLeft, Briefcase, LogOut } from "lucide-react";
+import { User, Mail, Building, Camera, Save, ArrowLeft, Briefcase, LogOut, GraduationCap, Languages, Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "react-router-dom";
 import ScrollReveal from "@/components/ScrollReveal";
+import { cn } from "@/lib/utils";
+
+const PRESET_SUBJECTS = [
+  "Mathematics", "English", "Kiswahili", "Science", "Biology", "Chemistry",
+  "Physics", "Geography", "History", "CRE", "Business", "Computer Studies",
+];
+const PRESET_GRADES = [
+  "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6",
+  "Grade 7", "Grade 8", "Grade 9",
+  "Form 1", "Form 2", "Form 3", "Form 4",
+  "University",
+];
+const LANGUAGES = ["English", "Kiswahili", "French", "Spanish", "Arabic", "Portuguese"];
 
 const Settings = () => {
   const { user, signOut } = useAuth();
@@ -21,7 +34,13 @@ const Settings = () => {
     institution: "",
     role: "",
     avatar_url: "",
+    school_name: "",
+    subjects: [] as string[],
+    grade_levels: [] as string[],
+    feedback_language: "English",
   });
+  const [customSubject, setCustomSubject] = useState("");
+  const [customGrade, setCustomGrade] = useState("");
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -37,6 +56,10 @@ const Settings = () => {
           institution: data.institution || "",
           role: data.role || "",
           avatar_url: data.avatar_url || "",
+          school_name: (data as any).school_name || "",
+          subjects: ((data as any).subjects as string[]) || [],
+          grade_levels: ((data as any).grade_levels as string[]) || [],
+          feedback_language: (data as any).feedback_language || "English",
         });
       }
       setLoading(false);
@@ -78,6 +101,10 @@ const Settings = () => {
         institution: form.institution,
         role: form.role,
         avatar_url: form.avatar_url,
+        school_name: form.school_name || null,
+        subjects: form.subjects,
+        grade_levels: form.grade_levels,
+        feedback_language: form.feedback_language,
       })
       .eq("user_id", user.id);
 
@@ -87,6 +114,24 @@ const Settings = () => {
       toast({ title: "Profile updated successfully!" });
     }
     setSaving(false);
+  };
+
+  const toggleListValue = (key: "subjects" | "grade_levels", value: string) => {
+    setForm((f) => ({
+      ...f,
+      [key]: f[key].includes(value) ? f[key].filter((v) => v !== value) : [...f[key], value],
+    }));
+  };
+
+  const addCustomValue = (
+    key: "subjects" | "grade_levels",
+    raw: string,
+    clear: () => void
+  ) => {
+    const v = raw.trim().slice(0, 60);
+    if (!v || form[key].includes(v) || form[key].length >= 20) return;
+    setForm((f) => ({ ...f, [key]: [...f[key], v] }));
+    clear();
   };
 
   const displayName = form.display_name || user?.email?.split("@")[0] || "User";
@@ -217,9 +262,187 @@ const Settings = () => {
             </div>
           </div>
         </ScrollReveal>
+
+        {/* Education profile */}
+        <ScrollReveal>
+          <div className="glass-card rounded-2xl p-8 mt-6 space-y-6">
+            <div className="flex items-center gap-2">
+              <GraduationCap size={18} className="text-primary" />
+              <h2 className="text-lg font-bold text-foreground">Education profile</h2>
+            </div>
+            <p className="text-xs text-muted-foreground -mt-3">
+              Used by Rydpen AI to personalize feedback and reports.
+            </p>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1.5">
+                <Building size={13} /> School / Institution
+              </label>
+              <Input
+                value={form.school_name}
+                onChange={(e) => setForm({ ...form, school_name: e.target.value.slice(0, 120) })}
+                placeholder="e.g. Nairobi Academy"
+                maxLength={120}
+                className="bg-muted/50 border-border"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                Subjects ({form.subjects.length} selected)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {PRESET_SUBJECTS.map((s) => (
+                  <SettingsChip
+                    key={s}
+                    active={form.subjects.includes(s)}
+                    onClick={() => toggleListValue("subjects", s)}
+                  >
+                    {s}
+                  </SettingsChip>
+                ))}
+                {form.subjects
+                  .filter((s) => !PRESET_SUBJECTS.includes(s))
+                  .map((s) => (
+                    <SettingsChip key={s} active onClick={() => toggleListValue("subjects", s)}>
+                      {s} <X size={12} className="ml-0.5" />
+                    </SettingsChip>
+                  ))}
+              </div>
+              <div className="flex gap-1.5 mt-2">
+                <Input
+                  value={customSubject}
+                  onChange={(e) => setCustomSubject(e.target.value.slice(0, 60))}
+                  placeholder="Add another subject"
+                  className="h-8 text-xs"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addCustomValue("subjects", customSubject, () => setCustomSubject(""));
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => addCustomValue("subjects", customSubject, () => setCustomSubject(""))}
+                  disabled={!customSubject.trim()}
+                >
+                  <Plus size={14} />
+                </Button>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                Grade levels ({form.grade_levels.length} selected)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {PRESET_GRADES.map((g) => (
+                  <SettingsChip
+                    key={g}
+                    active={form.grade_levels.includes(g)}
+                    onClick={() => toggleListValue("grade_levels", g)}
+                  >
+                    {g}
+                  </SettingsChip>
+                ))}
+                {form.grade_levels
+                  .filter((g) => !PRESET_GRADES.includes(g))
+                  .map((g) => (
+                    <SettingsChip key={g} active onClick={() => toggleListValue("grade_levels", g)}>
+                      {g} <X size={12} className="ml-0.5" />
+                    </SettingsChip>
+                  ))}
+              </div>
+              <div className="flex gap-1.5 mt-2">
+                <Input
+                  value={customGrade}
+                  onChange={(e) => setCustomGrade(e.target.value.slice(0, 60))}
+                  placeholder="Add another level"
+                  className="h-8 text-xs"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addCustomValue("grade_levels", customGrade, () => setCustomGrade(""));
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => addCustomValue("grade_levels", customGrade, () => setCustomGrade(""))}
+                  disabled={!customGrade.trim()}
+                >
+                  <Plus size={14} />
+                </Button>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
+                <Languages size={13} /> Preferred feedback language
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {LANGUAGES.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => setForm({ ...form, feedback_language: l })}
+                    className={cn(
+                      "rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
+                      form.feedback_language === l
+                        ? "border-primary bg-primary/5 text-foreground"
+                        : "border-border hover:bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <Button
+                onClick={handleSave}
+                disabled={saving}
+                className="w-full sm:w-auto cta-solid rounded-xl font-semibold"
+              >
+                <Save size={15} /> {saving ? "Saving..." : "Save Education Profile"}
+              </Button>
+            </div>
+          </div>
+        </ScrollReveal>
       </div>
     </div>
   );
 };
+
+function SettingsChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+        active
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border bg-background hover:bg-muted text-muted-foreground"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 export default Settings;
