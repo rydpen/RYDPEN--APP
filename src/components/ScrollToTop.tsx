@@ -1,16 +1,16 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { useLocation } from "react-router-dom";
 
 /**
- * Scrolls to top on every route change. Without this, navigating between
- * pages keeps the previous scroll position and pages can appear "broken"
- * until the user manually scrolls or refreshes.
+ * Synchronously scrolls to top on every route change BEFORE the next paint,
+ * so new pages never inherit prior scroll position and never appear
+ * "broken" until the user refreshes.
  */
 const ScrollToTop = () => {
   const { pathname } = useLocation();
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
   }, [pathname]);
 
   return null;

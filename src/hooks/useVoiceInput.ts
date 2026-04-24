@@ -5,6 +5,7 @@ type SpeechRecognitionLike = any;
 export function useVoiceInput(onFinal: (text: string) => void) {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -22,7 +23,11 @@ export function useVoiceInput(onFinal: (text: string) => void) {
   }, []);
 
   const start = useCallback(() => {
-    if (!supported) return;
+    if (!supported) {
+      setError("unsupported");
+      return;
+    }
+    setError(null);
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     const rec: SpeechRecognitionLike = new SR();
     rec.continuous = true;
@@ -46,7 +51,10 @@ export function useVoiceInput(onFinal: (text: string) => void) {
       setInterim(interimTxt);
       resetSilence();
     };
-    rec.onerror = () => stop();
+    rec.onerror = (e: any) => {
+      setError(e?.error || "unknown");
+      stop();
+    };
     rec.onend = () => {
       setListening(false);
       setInterim("");
@@ -59,6 +67,7 @@ export function useVoiceInput(onFinal: (text: string) => void) {
       resetSilence();
     } catch {
       setListening(false);
+      setError("start-failed");
     }
   }, [supported, onFinal, stop]);
 
@@ -77,5 +86,7 @@ export function useVoiceInput(onFinal: (text: string) => void) {
 
   useEffect(() => () => stop(), [stop]);
 
-  return { supported, listening, interim, start, stop, toggle };
+  const clearError = useCallback(() => setError(null), []);
+
+  return { supported, listening, interim, error, clearError, start, stop, toggle };
 }

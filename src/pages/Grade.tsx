@@ -13,6 +13,8 @@ import { useNavigate, Link } from "react-router-dom";
 import { useTypingEffect } from "@/hooks/useTypingEffect";
 import AttachmentChip, { Attachment } from "@/components/AttachmentChip";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -94,6 +96,45 @@ const GradeContent = () => {
     setInput((prev) => (prev ? prev.trimEnd() + " " + text.trim() : text.trim()));
   }, []);
   const voice = useVoiceInput(appendTranscript);
+
+  // Manual voice-note fallback when speech recognition is unavailable or fails
+  const [voiceFallbackOpen, setVoiceFallbackOpen] = useState(false);
+  const [voiceDraft, setVoiceDraft] = useState("");
+
+  // If recognition errors out, surface a friendly fallback editor instead of the raw error.
+  useEffect(() => {
+    if (voice.error && voice.error !== "unsupported") {
+      const reason =
+        voice.error === "not-allowed"
+          ? "Microphone access was blocked."
+          : voice.error === "no-speech"
+          ? "We didn't catch any speech."
+          : voice.error === "audio-capture"
+          ? "No microphone was detected."
+          : "Speech recognition isn't working right now.";
+      toast({
+        title: "Voice input unavailable",
+        description: reason + " You can type your note instead.",
+      });
+      setVoiceFallbackOpen(true);
+      voice.clearError();
+    }
+  }, [voice.error]);
+
+  const handleMicClick = () => {
+    if (!voice.supported) {
+      setVoiceFallbackOpen(true);
+      return;
+    }
+    voice.toggle();
+  };
+
+  const insertVoiceDraft = () => {
+    const text = voiceDraft.trim();
+    if (text) appendTranscript(text);
+    setVoiceDraft("");
+    setVoiceFallbackOpen(false);
+  };
 
   const fetchUsage = async () => {
     try {
@@ -584,21 +625,25 @@ const GradeContent = () => {
                 >
                   <Camera size={16} />
                 </button>
-                {voice.supported && (
-                  <button
-                    type="button"
-                    onClick={voice.toggle}
-                    aria-label={voice.listening ? "Stop voice input" : "Start voice input"}
-                    title={voice.listening ? "Tap to stop" : "Voice input"}
-                    className={`p-2 rounded-xl transition-colors ${
-                      voice.listening
-                        ? "text-destructive bg-destructive/10 hover:bg-destructive/20 motion-safe:animate-pulse"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                    }`}
-                  >
-                    {voice.listening ? <MicOff size={16} /> : <Mic size={16} />}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handleMicClick}
+                  aria-label={voice.listening ? "Stop voice input" : "Voice input"}
+                  title={
+                    voice.listening
+                      ? "Tap to stop"
+                      : voice.supported
+                      ? "Voice input"
+                      : "Voice input (type instead)"
+                  }
+                  className={`p-2 rounded-xl transition-colors ${
+                    voice.listening
+                      ? "text-destructive bg-destructive/10 hover:bg-destructive/20 motion-safe:animate-pulse"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {voice.listening ? <MicOff size={16} /> : <Mic size={16} />}
+                </button>
               </div>
               <textarea
                 ref={inputRef}
@@ -649,6 +694,45 @@ const GradeContent = () => {
           </div>
         </div>
       </div>
+      {/* Voice fallback: type your note when speech recognition isn't available */}
+      <Dialog open={voiceFallbackOpen} onOpenChange={setVoiceFallbackOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mic size={18} /> Voice note
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {voice.supported
+              ? "The mic isn't working right now — type or paste what you wanted to say and we'll add it to your message."
+              : "Speech recognition isn't supported in this browser. Type or paste your note below and we'll add it to your message."}
+          </p>
+          <Textarea
+            value={voiceDraft}
+            onChange={(e) => setVoiceDraft(e.target.value)}
+            placeholder="Type your note here…"
+            className="min-h-[140px]"
+            autoFocus
+          />
+          <DialogFooter className="gap-2 sm:gap-2">
+            {voice.supported && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setVoiceFallbackOpen(false);
+                  setTimeout(() => voice.start(), 150);
+                }}
+              >
+                <Mic size={14} /> Try mic again
+              </Button>
+            )}
+            <Button type="button" onClick={insertVoiceDraft} disabled={!voiceDraft.trim()}>
+              Insert into message
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
