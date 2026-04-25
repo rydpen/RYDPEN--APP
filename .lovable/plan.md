@@ -1,150 +1,97 @@
-## Add NVIDIA nemotron-ocr-v1 OCR pre-pass to Rydpen AI grading
+## Fix multi-document grading (RAG-style across mixed file types)
 
-Use NVIDIA's `nemotron-ocr-v1` to extract raw text from uploaded images **before** Gemini grades them. The OCR text is injected into the grading prompt alongside the original image, so Gemini gets both the pixel data (for layout, diagrams, marks) and a high-accuracy text transcript (for handwriting it might otherwise misread). This dramatically improves grading accuracy on messy handwritten work.
+### What's broken right now
 
-### How it works (flow)
+The edge function logs show:
 
 ```text
-User uploads images (Grade.tsx)
-        ↓
-grade-assignment edge function
-        ↓
-For each PNG/JPEG → POST to NVIDIA Integrate API
-        ↓ returns text_detections with bboxes + confidence
-Concatenate detections (paragraph merge) → "OCR_TRANSCRIPT"
-        ↓
-Send to Gemini 2.5 Pro: [system prompt] + [image] + [OCR transcript hint]
-        ↓
-Existing structured grading result (unchanged)
+AI gateway error: 400 Unsupported MIME type: application/octet-stream
+grade-assignment error: Error: AI error: 400
 ```
 
-### NVIDIA API details (from their docs)
+Root cause inside `supabase/functions/grade-assignment/index.ts`:
 
-- **Endpoint**: `https://integrate.api.nvidia.com/v1/infer` (hosted NIM, free trial credits, then paid)
-- **Auth**: `Authorization: Bearer $NVIDIA_API_KEY`
-- **Body**: `{ "input": [{ "type": "image_url", "url": "data:image/png;base64,..." }], "merge_levels": ["paragraph"] }`
-- **Response**: array of `text_detections` with `text_prediction.text`, `confidence`, and bounding boxes
-- **Supports**: PNG and JPEG only (PDFs will skip OCR pre-pass and rely on Gemini's built-in PDF handling, same as today)
+1. `fileToDataUri` derives the MIME type from the filename **extension only**. When the extension is uppercase (`.HEIC`, `.JPG`), missing, or unmapped (`.docx`, `.txt`), it falls back to `application/octet-stream` and Gemini rejects the entire request — so even one bad file kills a whole multi-file batch.
+2. There is no per-file fallback — if any single attachment fails to attach, the whole grading request 400s instead of skipping that file.
+3. Non-image, non-PDF documents (`.docx`, `.txt`) are uploaded by the UI but the edge function has no path to read their text content into the prompt.
+4. The Lovable AI gateway expects PDFs as `file` parts, not `image_url` parts — sending PDFs via `image_url` is fragile and fails when the MIME isn't correctly tagged.
 
-### Required secret
+### The fix (RAG-style multi-document handling)
 
-User must add `**NVIDIA_API_KEY**` (obtained from [https://build.nvidia.com/nvidia/nemotron-ocr-v1](https://build.nvidia.com/nvidia/nemotron-ocr-v1) → "Get API Key"). I'll request it via `add_secret` before deploying. Until it's set, the grading function falls back gracefully to Gemini-only OCR (current behavior) — no breakage.
+```text
+For each uploaded file:
+   ├── PNG/JPEG/WEBP/GIF/HEIC  → attach as image_url  + Nemotron OCR pre-pass
+   ├── PDF                     → attach as file (base64) for Gemini's native PDF reader
+   ├── DOCX / DOC / TXT        → extract text server-side, inject as labeled context block
+   └── Unknown/unsupported     → SKIP, log, continue (never 400 the whole request)
+
+All extracted artifacts are concatenated into one prompt:
+   "## Document 1 (image): <Nemotron OCR transcript>"
+   "## Document 2 (pdf): [attached as native file]"
+   "## Document 3 (docx): <extracted text>"
+   ...then sent to Gemini 2.5 Pro for unified grading.
+```
 
 ### Backend changes
 
 `**supabase/functions/grade-assignment/index.ts**`
 
-1. Add helper `runNemotronOcr(dataUri: string): Promise<string | null>`
-  - Only runs for `image/png` and `image/jpeg` data URIs
-  - 20s timeout, returns `null` on any error (rate limit, 5xx, timeout, missing key)
-  - Concatenates `text_detections` ordered by bbox y-position, joined with newlines
-  - Logs avg confidence for debugging
-2. In the GRADING MODE block (after `fileToDataUri`, before the Gemini call):
-  - For each image data URI, call `runNemotronOcr` in parallel (`Promise.allSettled`)
-  - Build a labeled transcript block:
-    ```
-    ## High-accuracy OCR transcript (NVIDIA Nemotron OCR v1)
-    ### Page 1
-    <text>
-    ### Page 2
-    <text>
-    Note: This transcript is provided as a hint. Cross-reference with the images for layout, diagrams, and any unclear sections.
-    ```
-  - Append to `textPrompt` only if at least one page returned text
-  - Track and store `ocr_provider: "nemotron-ocr-v1"` and `ocr_confidence_avg` in `raw_response.ocr_meta` for transparency
-3. Same OCR pre-pass for **demo grading mode** (single image branch) so the public hero demo also benefits.
+1. **Robust MIME detection in `fileToDataUri**`:
+  - Lowercase the extension before lookup.
+  - Add `docx`, `doc`, `txt`, `rtf`, `md` to the MIME map.
+  - When extension is missing/unknown, sniff the first few bytes (magic numbers): `%PDF` → pdf, `PK\x03\x04` → docx/zip, `\xFF\xD8\xFF` → jpeg, `\x89PNG` → png, etc.
+  - Return `null` (skip this file) instead of `application/octet-stream`.
+2. **New helper `extractTextFromDocx(bytes)**`:
+  - Uses `https://esm.sh/mammoth@1.7.0` (works in Deno) to extract raw text from DOCX.
+  - Returns `null` on failure — we just skip that doc.
+3. **Rewrite the file-processing loop in GRADING MODE**:
+  - Iterate each `image_url` in the assignment, classify it (image | pdf | docx | text | skip).
+  - **Images** → push `image_url` part + queue for Nemotron OCR (existing behavior, parallelized with `Promise.allSettled` so one failure can't break the batch).
+  - **PDFs** → push as `{ type: "file", file: { filename, file_data: dataUri } }` part (Gemini's native PDF format via OpenRouter-compatible gateway).
+  - **DOCX/TXT** → extract text, append to the textPrompt as `## Document N (docx): <text>`.
+  - **Unknown** → log + skip, never throw.
+  - Build a per-document index header so Gemini knows how many documents and their order.
+4. **Wrap each `fileToDataUri` + processing step in try/catch** so a single corrupt file logs and is skipped rather than 500ing.
+5. Apply the same fixes to **demo grading mode** (single image branch already there — extend it to also accept PDF data URIs).
 
-### No frontend or DB changes
+### Frontend changes
 
-- `Grade.tsx`, `GradeSubmission.tsx`, the `assignments` table, and the `grading_results` table all stay exactly as-is.
-- OCR metadata is stored inside the existing `raw_response` JSONB column — no migration needed.
+`**src/pages/Grade.tsx**` — already accepts `image/*,application/pdf,.doc,.docx,.txt` ✅. No change to the upload widget needed. Add a small UX touch: show a chip with the file type so the user sees "PDF", "DOCX", etc.
 
-### Failure handling
+`**src/components/GradeSubmission.tsx**` — currently only `accept="image/*"`. Update to:
 
+```text
+accept="image/*,application/pdf,.doc,.docx,.txt"
+```
 
-| Scenario                           | Behavior                                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| `NVIDIA_API_KEY` not set           | Skip OCR pre-pass, use Gemini-only (today's behavior). Log once.                           |
-| NVIDIA returns 401/403             | Skip, log, continue with Gemini.                                                           |
-| NVIDIA returns 429 / 5xx / timeout | Skip that image, continue with others.                                                     |
-| OCR confidence < 0.4 average       | Still send transcript but tag it as "low confidence — verify against image" in the prompt. |
-| PDF or non-image file              | Skip OCR (NVIDIA only supports PNG/JPEG); Gemini handles natively.                         |
+…and bump the per-message cap from 5 to 10 files so users can submit a fuller batch. Update labels from "Photos of Work" to "Photos or Documents".
+
+### Failure handling matrix
 
 
-### Files
+| Scenario                                | Behavior                                                                   |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| Mixed batch (3 images + 1 PDF + 1 DOCX) | All 5 processed, single Gemini call with text + images + PDF attached.     |
+| One file is corrupt / unsupported       | That file is skipped + logged, the rest proceed.                           |
+| All files fail to read                  | Return 422 with a clear message instead of 400.                            |
+| Nemotron OCR down                       | Skip OCR pre-pass, Gemini still grades from raw images (today's fallback). |
+| DOCX parse fails                        | Skip that doc, continue with the rest.                                     |
+| Gemini returns 429/402                  | Existing handling (rate-limit / credits-exhausted messages).               |
 
-**Edited:**
 
-- `supabase/functions/grade-assignment/index.ts` — add Nemotron OCR helper + integrate into grading + demo grading paths.
+### No DB or config changes
 
-**Secret to add (via `add_secret`):**
+No migrations, no new secrets (`NVIDIA_API_KEY` already present), no schema edits. All multi-document state fits inside the existing `assignments.image_urls` array and `grading_results.raw_response` JSONB.
 
-- `NVIDIA_API_KEY`
+### Files edited
+
+- `supabase/functions/grade-assignment/index.ts` — MIME sniffing + per-file try/catch + DOCX/TXT extraction + PDF as `file` part + parallelized OCR with `Promise.allSettled`.
+- `src/components/GradeSubmission.tsx` — accept PDFs/DOCX/TXT, raise cap to 10, relabel.
 
 ### Out of scope
 
-- No UI badge showing "OCR'd by Nemotron" (can add later if you want).
-- No switch to nemotron-ocr-v2 (newer, but v1 is what you asked for and is stable on the hosted API).
-- No self-hosted NIM deployment — using NVIDIA's hosted endpoint.
+- No vector DB / true embeddings RAG (overkill for a per-assignment grading flow — Gemini's 1M-token context already handles 5-10 docs in one shot).
+- No async job queue (current synchronous flow stays well under edge function timeout for ≤10 typical documents; if users hit timeouts later we can move to a queue).
+- No streaming of partial results.
 
-api key is    ----- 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
-
-## Pull and Run the NIM
-
-**Bash**
-
-**Copy**
-
-```
-$ docker login nvcr.io
-Username: $oauthtoken
-Password: <PASTE_API_KEY_HERE>
-
-```
-
-Pull and run the NVIDIA NIM with the command below. This will download the optimized model for your infrastructure.
-
-**Bash**
-
-**Copy**
-
-```
-export NGC_API_KEY=<PASTE_API_KEY_HERE>
-export LOCAL_NIM_CACHE=~/.cache/nim
-mkdir -p "$LOCAL_NIM_CACHE"
-docker run -it --rm \
-    --gpus all \
-    --shm-size=16GB \
-    -e NGC_API_KEY=$NGC_API_KEY \
-    -v "$LOCAL_NIM_CACHE:/opt/nim/.cache" \
-    -u $(id -u) \
-    -p 8000:8000 \
-    nvcr.io/nim/nvidia/nemotron-ocr-v1:latest
-
-```
-
-## Step 3Test the NIM
-
-You can now make a local API call using this curl command:
-
-**Bash**
-
-**Copy**
-
-```
-HOSTNAME="localhost"
-SERVICE_PORT=8000
-curl -X "POST" \
-  "http://${HOSTNAME}:${SERVICE_PORT}/v1/infer" \
-  -H 'accept: application/json' \
-  -H 'Content-Type: application/json' \
-  -d '{
-        "input": [
-          {
-            "type": "image_url",
-            "url": "data:image/png;base64,<BASE64_ENCODED_IMAGE>"
-          },
-          {
-            "type": "image_url",
-            "url": "data:image/png;base64,<BASE64_ENCODED_IMAGE>"
-```
+also let the ai support all form of documents it seem its only supporting pdf alone  i want to support all doc even images  also the ai alogrithm should work that it first identify student name uplaod it in the system like this alogrithm i had design it   because its not in just ask ai student name and details it say i doesnot know yet the document i just upload has all that detail of students 
