@@ -696,6 +696,12 @@ serve(async (req) => {
     const aiData = await aiResponse.json();
     const result = parseAiResult(aiData);
 
+    // Attach OCR metadata for auditability
+    const ocrBlockMeta = buildOcrBlock(ocrResultsForMeta);
+    const rawResponseWithMeta = ocrBlockMeta
+      ? { ...aiData, ocr_meta: ocrBlockMeta.meta }
+      : aiData;
+
     const { data: gradingResult, error: insertError } = await supabase
       .from("grading_results")
       .insert({
@@ -709,7 +715,7 @@ serve(async (req) => {
         detailed_feedback: result.detailed_feedback,
         suggestions: result.suggestions,
         study_recommendations: result.study_recommendations,
-        raw_response: aiData,
+        raw_response: rawResponseWithMeta,
       })
       .select()
       .single();
