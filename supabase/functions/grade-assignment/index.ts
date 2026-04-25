@@ -728,37 +728,100 @@ serve(async (req) => {
     if (assignment.text_content) textPrompt += `\n\nStudent's Answer:\n${assignment.text_content}`;
     contentParts.push({ type: "text", text: textPrompt });
 
-    // Process uploaded files (images AND PDFs)
+    // ─── Multi-document RAG-style processing ───
+    // Classify each upload: image | pdf | text | docx | skip
+    // One bad file should never break the batch.
     const ocrResultsForMeta: Array<{ text: string; confidence: number } | null> = [];
+    const docSummary: string[] = []; // human-readable index for the prompt
+    const skipped: string[] = [];
+
     if (assignment.image_urls && assignment.image_urls.length > 0) {
       const imageDataUris: string[] = [];
-      for (const imageUrl of assignment.image_urls) {
+
+      for (let idx = 0; idx < assignment.image_urls.length; idx++) {
+        const imageUrl = assignment.image_urls[idx];
         const path = imageUrl.replace(/^.*\/assignments\//, "");
-        const result = await fileToDataUri(supabase, path);
-        if (result) {
-          contentParts.push({
-            type: "image_url",
-            image_url: { url: result.uri },
-          });
-          // Only PNG/JPEG can be OCR'd by Nemotron — PDFs go straight to Gemini
-          if (/^image\/(png|jpe?g)$/i.test(result.mimeType)) {
-            imageDataUris.push(result.uri);
+        const docNum = idx + 1;
+
+        try {
+          const result = await fileToDataUri(supabase, path);
+          if (!result) {
+            skipped.push(`Document ${docNum} (${path.split("/").pop()})`);
+            continue;
           }
+          const mt = result.mimeType.toLowerCase();
+
+          if (mt.startsWith("image/")) {
+            contentParts.push({ type: "image_url", image_url: { url: result.uri } });
+            docSummary.push(`Document ${docNum}: image (${mt.replace("image/", "").toUpperCase()})`);
+            // Nemotron OCR only supports PNG/JPEG
+            if (/^image\/(png|jpe?g)$/.test(mt)) imageDataUris.push(result.uri);
+          } else if (mt === "application/pdf") {
+            // Gemini accepts PDFs via image_url with data URI on the Lovable AI gateway
+            contentParts.push({ type: "image_url", image_url: { url: result.uri } });
+            docSummary.push(`Document ${docNum}: PDF`);
+          } else if (mt.startsWith("text/")) {
+            const txt = bytesToText(result.bytes);
+            if (txt) {
+              contentParts[0].text += `\n\n## Document ${docNum} (text file)\n${txt}`;
+              docSummary.push(`Document ${docNum}: text file (${txt.length} chars)`);
+            } else {
+              skipped.push(`Document ${docNum} (empty text)`);
+            }
+          } else if (
+            mt === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+            mt === "application/msword"
+          ) {
+            const txt = await extractTextFromDocx(result.bytes);
+            if (txt) {
+              contentParts[0].text += `\n\n## Document ${docNum} (Word document)\n${txt}`;
+              docSummary.push(`Document ${docNum}: Word doc (${txt.length} chars extracted)`);
+            } else {
+              skipped.push(`Document ${docNum} (Word doc — extraction failed)`);
+            }
+          } else {
+            console.warn(`Unsupported MIME for ${path}: ${mt}`);
+            skipped.push(`Document ${docNum} (${mt})`);
+          }
+        } catch (e) {
+          console.error(`Failed to process ${path}:`, e instanceof Error ? e.message : String(e));
+          skipped.push(`Document ${docNum} (processing error)`);
         }
       }
 
-      // Run NVIDIA Nemotron OCR v1 in parallel for high-accuracy text extraction
-      if (imageDataUris.length > 0) {
-        const ocrResults = await Promise.all(
-          imageDataUris.map((uri) => runNemotronOcr(uri))
+      // Prepend a multi-doc index header so Gemini grades them together
+      if (docSummary.length > 1) {
+        contentParts[0].text =
+          `\n## Multi-document submission (${docSummary.length} documents)\nGrade ALL documents together as one assignment. Cross-reference them as needed.\n${docSummary.map((d) => `- ${d}`).join("\n")}\n\n` +
+          contentParts[0].text;
+      }
+      if (skipped.length > 0) {
+        contentParts[0].text += `\n\n_Note: ${skipped.length} file(s) could not be read and were skipped: ${skipped.join("; ")}._`;
+      }
+
+      // If absolutely nothing was readable, fail clearly instead of sending empty AI request
+      const hasAnyContent =
+        contentParts.some((p) => p.type === "image_url") ||
+        (assignment.text_content && assignment.text_content.trim().length > 0) ||
+        docSummary.some((d) => d.includes("text") || d.includes("Word"));
+      if (!hasAnyContent) {
+        await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
+        return new Response(
+          JSON.stringify({ error: "None of the uploaded files could be read. Please re-upload as PNG, JPEG, PDF, DOCX, or TXT." }),
+          { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
+      }
+
+      // Run NVIDIA Nemotron OCR v1 in parallel — Promise.allSettled so one failure can't break the batch
+      if (imageDataUris.length > 0) {
+        const settled = await Promise.allSettled(imageDataUris.map((uri) => runNemotronOcr(uri)));
+        const ocrResults = settled.map((s) => (s.status === "fulfilled" ? s.value : null));
         ocrResultsForMeta.push(...ocrResults);
         const ocrBlock = buildOcrBlock(ocrResults);
         if (ocrBlock) {
-          // Append to the user's text prompt (first content part)
           contentParts[0].text += ocrBlock.block;
           console.log(
-            `Nemotron OCR pre-pass: ${ocrBlock.meta.pages} page(s), avg confidence ${ocrBlock.meta.avg_confidence}`
+            `Nemotron OCR pre-pass: ${ocrBlock.meta.pages} page(s), avg confidence ${ocrBlock.meta.avg_confidence}`,
           );
         }
       }
