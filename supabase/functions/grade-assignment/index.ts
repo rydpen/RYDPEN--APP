@@ -153,8 +153,47 @@ const DEMO_GRADING_TOOL = {
   },
 };
 
-/** Download a file from storage and convert to base64 data URI */
-async function fileToDataUri(supabase: any, storagePath: string): Promise<{ uri: string; mimeType: string } | null> {
+/** Sniff MIME type from the first bytes when extension is missing/unreliable. */
+function sniffMime(bytes: Uint8Array): string | null {
+  if (bytes.length < 4) return null;
+  // %PDF
+  if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return "application/pdf";
+  // PNG
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  // JPEG
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  // GIF
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return "image/gif";
+  // WEBP (RIFF....WEBP)
+  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+      bytes.length >= 12 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+    return "image/webp";
+  }
+  // BMP
+  if (bytes[0] === 0x42 && bytes[1] === 0x4d) return "image/bmp";
+  // ZIP container (DOCX/PPTX/XLSX) — assume DOCX; refined later when needed
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) {
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  }
+  // HEIC (ftypheic / ftypheix / ftyphevc / ftypmif1)
+  if (bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+    return "image/heic";
+  }
+  // Plain text heuristic: all bytes printable/whitespace in first 512
+  const sample = bytes.slice(0, Math.min(512, bytes.length));
+  let printable = 0;
+  for (const b of sample) {
+    if (b === 9 || b === 10 || b === 13 || (b >= 32 && b <= 126)) printable++;
+  }
+  if (printable / sample.length > 0.95) return "text/plain";
+  return null;
+}
+
+/** Download a file from storage and convert to base64 data URI + raw bytes. */
+async function fileToDataUri(
+  supabase: any,
+  storagePath: string,
+): Promise<{ uri: string; mimeType: string; bytes: Uint8Array } | null> {
   try {
     const { data, error } = await supabase.storage.from("assignments").download(storagePath);
     if (error || !data) {
@@ -163,20 +202,78 @@ async function fileToDataUri(supabase: any, storagePath: string): Promise<{ uri:
     }
     const arrayBuffer = await data.arrayBuffer();
     const bytes = new Uint8Array(arrayBuffer);
+
+    // Build base64 in chunks to avoid call-stack overflow on big files
     let binary = "";
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + CHUNK, bytes.length)));
     }
     const base64 = btoa(binary);
+
     const ext = storagePath.split(".").pop()?.toLowerCase() || "";
     const mimeMap: Record<string, string> = {
-      pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
-      gif: "image/gif", webp: "image/webp", bmp: "image/bmp", tiff: "image/tiff", heic: "image/heic",
+      pdf: "application/pdf",
+      png: "image/png",
+      jpg: "image/jpeg", jpeg: "image/jpeg",
+      gif: "image/gif", webp: "image/webp", bmp: "image/bmp", tiff: "image/tiff", heic: "image/heic", heif: "image/heic",
+      txt: "text/plain", md: "text/plain", rtf: "text/plain", csv: "text/plain",
+      doc: "application/msword",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     };
-    const mimeType = mimeMap[ext] || "application/octet-stream";
-    return { uri: `data:${mimeType};base64,${base64}`, mimeType };
+    let mimeType = mimeMap[ext];
+    if (!mimeType) {
+      const sniffed = sniffMime(bytes);
+      if (sniffed) {
+        mimeType = sniffed;
+        console.log(`MIME sniffed for ${storagePath}: ${sniffed}`);
+      } else {
+        console.warn(`Unknown MIME for ${storagePath} (ext="${ext}") — skipping`);
+        return null;
+      }
+    }
+    return { uri: `data:${mimeType};base64,${base64}`, mimeType, bytes };
   } catch (e) {
     console.error("fileToDataUri error:", e);
+    return null;
+  }
+}
+
+/** Decode plain-text bytes (UTF-8). Returns null on failure. */
+function bytesToText(bytes: Uint8Array, maxChars = 30_000): string | null {
+  try {
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    const cleaned = text.replace(/\u0000/g, "").trim();
+    if (!cleaned) return null;
+    return cleaned.length > maxChars ? cleaned.slice(0, maxChars) + "\n…[truncated]" : cleaned;
+  } catch {
+    return null;
+  }
+}
+
+/** Extract raw text from a DOCX (zip of XML) by streaming word/document.xml. */
+async function extractTextFromDocx(bytes: Uint8Array): Promise<string | null> {
+  try {
+    const { unzipSync, strFromU8 } = await import("https://esm.sh/fflate@0.8.2");
+    const files = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
+    const xml = files["word/document.xml"];
+    if (!xml) return null;
+    const xmlStr = strFromU8(xml);
+    // Replace paragraph closes with newlines, then strip all tags
+    const text = xmlStr
+      .replace(/<\/w:p>/g, "\n")
+      .replace(/<w:tab\/?>/g, "\t")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .trim();
+    if (!text) return null;
+    return text.length > 30_000 ? text.slice(0, 30_000) + "\n…[truncated]" : text;
+  } catch (e) {
+    console.warn("DOCX extract failed:", e instanceof Error ? e.message : String(e));
     return null;
   }
 }
