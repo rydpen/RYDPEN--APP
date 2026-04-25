@@ -15,7 +15,7 @@ interface AtRiskAlertProps {
 const AtRiskAlertEmail = ({ teacherName, students = [], totalAtRisk = 0 }: AtRiskAlertProps) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>⚠️ {totalAtRisk} student{totalAtRisk !== 1 ? 's' : ''} need{totalAtRisk === 1 ? 's' : ''} attention — {SITE_NAME}</Preview>
+    <Preview>{`⚠️ ${totalAtRisk} student${totalAtRisk !== 1 ? 's' : ''} need${totalAtRisk === 1 ? 's' : ''} attention — ${SITE_NAME}`}</Preview>
     <Body style={main}>
       <Container style={container}>
         <Section style={logoBand}>
