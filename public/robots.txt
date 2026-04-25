@@ -1,3 +1,16 @@
+# Rydpen — robots.txt
+User-agent: *
+Allow: /
+Disallow: /auth
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /dashboard/
+Disallow: /grade
+Disallow: /rubrics
+Disallow: /settings
+Disallow: /unsubscribe
+
 User-agent: Googlebot
 Allow: /
 
@@ -10,5 +23,4 @@ Allow: /
 User-agent: facebookexternalhit
 Allow: /
 
-User-agent: *
-Allow: /
+Sitemap: https://www.rydpen.app/sitemap.xml
