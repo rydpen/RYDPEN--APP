@@ -26,11 +26,14 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
     text_content: "",
   });
 
+  const MAX_FILES = 10;
   const handleImageAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    const newImages = [...images, ...files].slice(0, 5);
+    const newImages = [...images, ...files].slice(0, MAX_FILES);
     setImages(newImages);
-    setPreviews(newImages.map((f) => URL.createObjectURL(f)));
+    setPreviews(
+      newImages.map((f) => (f.type.startsWith("image/") ? URL.createObjectURL(f) : "")),
+    );
   };
 
   const removeImage = (idx: number) => {
@@ -166,15 +169,22 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
         />
       </div>
 
-      {/* Image upload */}
+      {/* File upload — images, PDFs, DOCX, TXT */}
       <div>
         <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-          Upload Photos of Work (max 5)
+          Upload Photos or Documents (max {MAX_FILES}) — PNG, JPG, PDF, DOCX, TXT
         </label>
         <div className="flex flex-wrap gap-3">
-          {previews.map((src, idx) => (
-            <div key={idx} className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10">
-              <img src={src} alt="" className="w-full h-full object-cover" />
+          {images.map((file, idx) => (
+            <div key={idx} className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10 bg-white/5 flex items-center justify-center">
+              {previews[idx] ? (
+                <img src={previews[idx]} alt={file.name} className="w-full h-full object-cover" />
+              ) : (
+                <div className="flex flex-col items-center justify-center text-muted-foreground p-1">
+                  <FileText size={20} />
+                  <span className="text-[9px] mt-0.5 uppercase">{file.name.split(".").pop()}</span>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => removeImage(idx)}
@@ -184,7 +194,7 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
               </button>
             </div>
           ))}
-          {images.length < 5 && (
+          {images.length < MAX_FILES && (
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -198,7 +208,7 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf,.doc,.docx,.txt,.md"
           multiple
           onChange={handleImageAdd}
           className="hidden"

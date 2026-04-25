@@ -153,8 +153,47 @@ const DEMO_GRADING_TOOL = {
   },
 };
 
-/** Download a file from storage and convert to base64 data URI */
-async function fileToDataUri(supabase: any, storagePath: string): Promise<{ uri: string; mimeType: string } | null> {
+/** Sniff MIME type from the first bytes when extension is missing/unreliable. */
+function sniffMime(bytes: Uint8Array): string | null {
+  if (bytes.length < 4) return null;
+  // %PDF
+  if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return "application/pdf";
+  // PNG
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  // JPEG
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  // GIF
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return "image/gif";
+  // WEBP (RIFF....WEBP)
+  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+      bytes.length >= 12 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+    return "image/webp";
+  }
+  // BMP
+  if (bytes[0] === 0x42 && bytes[1] === 0x4d) return "image/bmp";
+  // ZIP container (DOCX/PPTX/XLSX) — assume DOCX; refined later when needed
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) {
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  }
+  // HEIC (ftypheic / ftypheix / ftyphevc / ftypmif1)
+  if (bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+    return "image/heic";
+  }
+  // Plain text heuristic: all bytes printable/whitespace in first 512
+  const sample = bytes.slice(0, Math.min(512, bytes.length));
+  let printable = 0;
+  for (const b of sample) {
+    if (b === 9 || b === 10 || b === 13 || (b >= 32 && b <= 126)) printable++;
+  }
+  if (printable / sample.length > 0.95) return "text/plain";
+  return null;
+}
+
+/** Download a file from storage and convert to base64 data URI + raw bytes. */
+async function fileToDataUri(
+  supabase: any,
+  storagePath: string,
+): Promise<{ uri: string; mimeType: string; bytes: Uint8Array } | null> {
   try {
     const { data, error } = await supabase.storage.from("assignments").download(storagePath);
     if (error || !data) {
@@ -163,20 +202,78 @@ async function fileToDataUri(supabase: any, storagePath: string): Promise<{ uri:
     }
     const arrayBuffer = await data.arrayBuffer();
     const bytes = new Uint8Array(arrayBuffer);
+
+    // Build base64 in chunks to avoid call-stack overflow on big files
     let binary = "";
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + CHUNK, bytes.length)));
     }
     const base64 = btoa(binary);
+
     const ext = storagePath.split(".").pop()?.toLowerCase() || "";
     const mimeMap: Record<string, string> = {
-      pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
-      gif: "image/gif", webp: "image/webp", bmp: "image/bmp", tiff: "image/tiff", heic: "image/heic",
+      pdf: "application/pdf",
+      png: "image/png",
+      jpg: "image/jpeg", jpeg: "image/jpeg",
+      gif: "image/gif", webp: "image/webp", bmp: "image/bmp", tiff: "image/tiff", heic: "image/heic", heif: "image/heic",
+      txt: "text/plain", md: "text/plain", rtf: "text/plain", csv: "text/plain",
+      doc: "application/msword",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     };
-    const mimeType = mimeMap[ext] || "application/octet-stream";
-    return { uri: `data:${mimeType};base64,${base64}`, mimeType };
+    let mimeType = mimeMap[ext];
+    if (!mimeType) {
+      const sniffed = sniffMime(bytes);
+      if (sniffed) {
+        mimeType = sniffed;
+        console.log(`MIME sniffed for ${storagePath}: ${sniffed}`);
+      } else {
+        console.warn(`Unknown MIME for ${storagePath} (ext="${ext}") — skipping`);
+        return null;
+      }
+    }
+    return { uri: `data:${mimeType};base64,${base64}`, mimeType, bytes };
   } catch (e) {
     console.error("fileToDataUri error:", e);
+    return null;
+  }
+}
+
+/** Decode plain-text bytes (UTF-8). Returns null on failure. */
+function bytesToText(bytes: Uint8Array, maxChars = 30_000): string | null {
+  try {
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    const cleaned = text.replace(/\u0000/g, "").trim();
+    if (!cleaned) return null;
+    return cleaned.length > maxChars ? cleaned.slice(0, maxChars) + "\n…[truncated]" : cleaned;
+  } catch {
+    return null;
+  }
+}
+
+/** Extract raw text from a DOCX (zip of XML) by streaming word/document.xml. */
+async function extractTextFromDocx(bytes: Uint8Array): Promise<string | null> {
+  try {
+    const { unzipSync, strFromU8 } = await import("https://esm.sh/fflate@0.8.2");
+    const files = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
+    const xml = files["word/document.xml"];
+    if (!xml) return null;
+    const xmlStr = strFromU8(xml);
+    // Replace paragraph closes with newlines, then strip all tags
+    const text = xmlStr
+      .replace(/<\/w:p>/g, "\n")
+      .replace(/<w:tab\/?>/g, "\t")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .trim();
+    if (!text) return null;
+    return text.length > 30_000 ? text.slice(0, 30_000) + "\n…[truncated]" : text;
+  } catch (e) {
+    console.warn("DOCX extract failed:", e instanceof Error ? e.message : String(e));
     return null;
   }
 }
@@ -631,37 +728,100 @@ serve(async (req) => {
     if (assignment.text_content) textPrompt += `\n\nStudent's Answer:\n${assignment.text_content}`;
     contentParts.push({ type: "text", text: textPrompt });
 
-    // Process uploaded files (images AND PDFs)
+    // ─── Multi-document RAG-style processing ───
+    // Classify each upload: image | pdf | text | docx | skip
+    // One bad file should never break the batch.
     const ocrResultsForMeta: Array<{ text: string; confidence: number } | null> = [];
+    const docSummary: string[] = []; // human-readable index for the prompt
+    const skipped: string[] = [];
+
     if (assignment.image_urls && assignment.image_urls.length > 0) {
       const imageDataUris: string[] = [];
-      for (const imageUrl of assignment.image_urls) {
+
+      for (let idx = 0; idx < assignment.image_urls.length; idx++) {
+        const imageUrl = assignment.image_urls[idx];
         const path = imageUrl.replace(/^.*\/assignments\//, "");
-        const result = await fileToDataUri(supabase, path);
-        if (result) {
-          contentParts.push({
-            type: "image_url",
-            image_url: { url: result.uri },
-          });
-          // Only PNG/JPEG can be OCR'd by Nemotron — PDFs go straight to Gemini
-          if (/^image\/(png|jpe?g)$/i.test(result.mimeType)) {
-            imageDataUris.push(result.uri);
+        const docNum = idx + 1;
+
+        try {
+          const result = await fileToDataUri(supabase, path);
+          if (!result) {
+            skipped.push(`Document ${docNum} (${path.split("/").pop()})`);
+            continue;
           }
+          const mt = result.mimeType.toLowerCase();
+
+          if (mt.startsWith("image/")) {
+            contentParts.push({ type: "image_url", image_url: { url: result.uri } });
+            docSummary.push(`Document ${docNum}: image (${mt.replace("image/", "").toUpperCase()})`);
+            // Nemotron OCR only supports PNG/JPEG
+            if (/^image\/(png|jpe?g)$/.test(mt)) imageDataUris.push(result.uri);
+          } else if (mt === "application/pdf") {
+            // Gemini accepts PDFs via image_url with data URI on the Lovable AI gateway
+            contentParts.push({ type: "image_url", image_url: { url: result.uri } });
+            docSummary.push(`Document ${docNum}: PDF`);
+          } else if (mt.startsWith("text/")) {
+            const txt = bytesToText(result.bytes);
+            if (txt) {
+              contentParts[0].text += `\n\n## Document ${docNum} (text file)\n${txt}`;
+              docSummary.push(`Document ${docNum}: text file (${txt.length} chars)`);
+            } else {
+              skipped.push(`Document ${docNum} (empty text)`);
+            }
+          } else if (
+            mt === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+            mt === "application/msword"
+          ) {
+            const txt = await extractTextFromDocx(result.bytes);
+            if (txt) {
+              contentParts[0].text += `\n\n## Document ${docNum} (Word document)\n${txt}`;
+              docSummary.push(`Document ${docNum}: Word doc (${txt.length} chars extracted)`);
+            } else {
+              skipped.push(`Document ${docNum} (Word doc — extraction failed)`);
+            }
+          } else {
+            console.warn(`Unsupported MIME for ${path}: ${mt}`);
+            skipped.push(`Document ${docNum} (${mt})`);
+          }
+        } catch (e) {
+          console.error(`Failed to process ${path}:`, e instanceof Error ? e.message : String(e));
+          skipped.push(`Document ${docNum} (processing error)`);
         }
       }
 
-      // Run NVIDIA Nemotron OCR v1 in parallel for high-accuracy text extraction
-      if (imageDataUris.length > 0) {
-        const ocrResults = await Promise.all(
-          imageDataUris.map((uri) => runNemotronOcr(uri))
+      // Prepend a multi-doc index header so Gemini grades them together
+      if (docSummary.length > 1) {
+        contentParts[0].text =
+          `\n## Multi-document submission (${docSummary.length} documents)\nGrade ALL documents together as one assignment. Cross-reference them as needed.\n${docSummary.map((d) => `- ${d}`).join("\n")}\n\n` +
+          contentParts[0].text;
+      }
+      if (skipped.length > 0) {
+        contentParts[0].text += `\n\n_Note: ${skipped.length} file(s) could not be read and were skipped: ${skipped.join("; ")}._`;
+      }
+
+      // If absolutely nothing was readable, fail clearly instead of sending empty AI request
+      const hasAnyContent =
+        contentParts.some((p) => p.type === "image_url") ||
+        (assignment.text_content && assignment.text_content.trim().length > 0) ||
+        docSummary.some((d) => d.includes("text") || d.includes("Word"));
+      if (!hasAnyContent) {
+        await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
+        return new Response(
+          JSON.stringify({ error: "None of the uploaded files could be read. Please re-upload as PNG, JPEG, PDF, DOCX, or TXT." }),
+          { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
+      }
+
+      // Run NVIDIA Nemotron OCR v1 in parallel — Promise.allSettled so one failure can't break the batch
+      if (imageDataUris.length > 0) {
+        const settled = await Promise.allSettled(imageDataUris.map((uri) => runNemotronOcr(uri)));
+        const ocrResults = settled.map((s) => (s.status === "fulfilled" ? s.value : null));
         ocrResultsForMeta.push(...ocrResults);
         const ocrBlock = buildOcrBlock(ocrResults);
         if (ocrBlock) {
-          // Append to the user's text prompt (first content part)
           contentParts[0].text += ocrBlock.block;
           console.log(
-            `Nemotron OCR pre-pass: ${ocrBlock.meta.pages} page(s), avg confidence ${ocrBlock.meta.avg_confidence}`
+            `Nemotron OCR pre-pass: ${ocrBlock.meta.pages} page(s), avg confidence ${ocrBlock.meta.avg_confidence}`,
           );
         }
       }
