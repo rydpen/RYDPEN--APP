@@ -632,7 +632,9 @@ serve(async (req) => {
     contentParts.push({ type: "text", text: textPrompt });
 
     // Process uploaded files (images AND PDFs)
+    const ocrResultsForMeta: Array<{ text: string; confidence: number } | null> = [];
     if (assignment.image_urls && assignment.image_urls.length > 0) {
+      const imageDataUris: string[] = [];
       for (const imageUrl of assignment.image_urls) {
         const path = imageUrl.replace(/^.*\/assignments\//, "");
         const result = await fileToDataUri(supabase, path);
@@ -641,6 +643,26 @@ serve(async (req) => {
             type: "image_url",
             image_url: { url: result.uri },
           });
+          // Only PNG/JPEG can be OCR'd by Nemotron — PDFs go straight to Gemini
+          if (/^image\/(png|jpe?g)$/i.test(result.mimeType)) {
+            imageDataUris.push(result.uri);
+          }
+        }
+      }
+
+      // Run NVIDIA Nemotron OCR v1 in parallel for high-accuracy text extraction
+      if (imageDataUris.length > 0) {
+        const ocrResults = await Promise.all(
+          imageDataUris.map((uri) => runNemotronOcr(uri))
+        );
+        ocrResultsForMeta.push(...ocrResults);
+        const ocrBlock = buildOcrBlock(ocrResults);
+        if (ocrBlock) {
+          // Append to the user's text prompt (first content part)
+          contentParts[0].text += ocrBlock.block;
+          console.log(
+            `Nemotron OCR pre-pass: ${ocrBlock.meta.pages} page(s), avg confidence ${ocrBlock.meta.avg_confidence}`
+          );
         }
       }
     }
