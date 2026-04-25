@@ -458,7 +458,16 @@ serve(async (req) => {
         const userContent: any[] = [
           { type: "text", text: `Rubric / Instructions:\n${rubric}\n\n${hasAnswer ? `Student Answer (typed):\n${studentAnswer}` : "Student answer is in the attached image — perform OCR and grade it."}` },
         ];
-        if (hasImage) userContent.push({ type: "image_url", image_url: { url: imageDataUri } });
+        if (hasImage) {
+          // Run NVIDIA Nemotron OCR pre-pass for higher-accuracy text extraction
+          const ocrResult = await runNemotronOcr(imageDataUri);
+          const ocrBlock = buildOcrBlock([ocrResult]);
+          if (ocrBlock) {
+            userContent[0].text += ocrBlock.block;
+            console.log(`[demo] Nemotron OCR: ${ocrBlock.meta.pages} page(s), avg confidence ${ocrBlock.meta.avg_confidence}`);
+          }
+          userContent.push({ type: "image_url", image_url: { url: imageDataUri } });
+        }
 
         aiBody = {
           model: "google/gemini-2.5-flash",
