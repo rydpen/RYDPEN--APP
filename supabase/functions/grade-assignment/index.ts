@@ -193,6 +193,114 @@ function parseAiResult(aiData: any): any {
   throw new Error("Could not parse AI response");
 }
 
+/**
+ * Run NVIDIA Nemotron OCR v1 on a single image data URI.
+ * Returns extracted text + average confidence, or null on any failure.
+ * Only PNG and JPEG are supported by the NIM endpoint.
+ */
+async function runNemotronOcr(
+  dataUri: string
+): Promise<{ text: string; confidence: number } | null> {
+  const NVIDIA_API_KEY = Deno.env.get("NVIDIA_API_KEY");
+  if (!NVIDIA_API_KEY) return null;
+  if (!/^data:image\/(png|jpe?g);base64,/i.test(dataUri)) return null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const resp = await fetch("https://integrate.api.nvidia.com/v1/infer", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${NVIDIA_API_KEY}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        input: [{ type: "image_url", url: dataUri }],
+        merge_levels: ["paragraph"],
+      }),
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      console.warn(`Nemotron OCR HTTP ${resp.status}: ${await resp.text().catch(() => "")}`);
+      return null;
+    }
+    const json = await resp.json();
+    const detections = json?.data?.[0]?.text_detections || [];
+    if (!Array.isArray(detections) || detections.length === 0) return null;
+
+    // Sort top-to-bottom, then left-to-right by first bbox point
+    detections.sort((a: any, b: any) => {
+      const ay = a?.bounding_box?.points?.[0]?.y ?? 0;
+      const by = b?.bounding_box?.points?.[0]?.y ?? 0;
+      if (Math.abs(ay - by) > 0.02) return ay - by;
+      const ax = a?.bounding_box?.points?.[0]?.x ?? 0;
+      const bx = b?.bounding_box?.points?.[0]?.x ?? 0;
+      return ax - bx;
+    });
+
+    const lines: string[] = [];
+    let totalConf = 0;
+    let count = 0;
+    for (const d of detections) {
+      const t = d?.text_prediction?.text;
+      const c = d?.text_prediction?.confidence;
+      if (typeof t === "string" && t.trim().length > 0) {
+        lines.push(t.trim());
+        if (typeof c === "number") {
+          totalConf += c;
+          count++;
+        }
+      }
+    }
+    if (lines.length === 0) return null;
+    const confidence = count > 0 ? totalConf / count : 0;
+    return { text: lines.join("\n"), confidence };
+  } catch (e) {
+    console.warn("Nemotron OCR failed:", e instanceof Error ? e.message : String(e));
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** Build the OCR transcript block to inject into the grading prompt. */
+function buildOcrBlock(
+  ocrResults: Array<{ text: string; confidence: number } | null>
+): { block: string; meta: { provider: string; pages: number; avg_confidence: number } } | null {
+  const valid = ocrResults
+    .map((r, i) => ({ r, i }))
+    .filter((x) => x.r && x.r.text.length > 0) as Array<{
+      r: { text: string; confidence: number };
+      i: number;
+    }>;
+  if (valid.length === 0) return null;
+
+  const avg =
+    valid.reduce((s, x) => s + (x.r.confidence || 0), 0) / valid.length;
+  const lowConf = avg < 0.4;
+
+  const pages = valid
+    .map(({ r, i }) => `### Page ${i + 1} (confidence ${(r.confidence * 100).toFixed(0)}%)\n${r.text}`)
+    .join("\n\n");
+
+  const block =
+    `\n\n## High-accuracy OCR transcript (NVIDIA Nemotron OCR v1)\n` +
+    pages +
+    (lowConf
+      ? `\n\nNote: Average OCR confidence is **low (${(avg * 100).toFixed(0)}%)** — verify the transcript against the original images before grading.`
+      : `\n\nNote: This transcript is provided as a hint. Cross-reference with the images for layout, diagrams, and any unclear sections.`);
+
+  return {
+    block,
+    meta: {
+      provider: "nemotron-ocr-v1",
+      pages: valid.length,
+      avg_confidence: Number(avg.toFixed(3)),
+    },
+  };
+}
+
 /** Build teacher context from their data for AI memory */
 async function buildTeacherContext(supabase: any, userId: string): Promise<string> {
   const parts: string[] = [];
@@ -350,7 +458,16 @@ serve(async (req) => {
         const userContent: any[] = [
           { type: "text", text: `Rubric / Instructions:\n${rubric}\n\n${hasAnswer ? `Student Answer (typed):\n${studentAnswer}` : "Student answer is in the attached image — perform OCR and grade it."}` },
         ];
-        if (hasImage) userContent.push({ type: "image_url", image_url: { url: imageDataUri } });
+        if (hasImage) {
+          // Run NVIDIA Nemotron OCR pre-pass for higher-accuracy text extraction
+          const ocrResult = await runNemotronOcr(imageDataUri);
+          const ocrBlock = buildOcrBlock([ocrResult]);
+          if (ocrBlock) {
+            userContent[0].text += ocrBlock.block;
+            console.log(`[demo] Nemotron OCR: ${ocrBlock.meta.pages} page(s), avg confidence ${ocrBlock.meta.avg_confidence}`);
+          }
+          userContent.push({ type: "image_url", image_url: { url: imageDataUri } });
+        }
 
         aiBody = {
           model: "google/gemini-2.5-flash",
@@ -515,7 +632,9 @@ serve(async (req) => {
     contentParts.push({ type: "text", text: textPrompt });
 
     // Process uploaded files (images AND PDFs)
+    const ocrResultsForMeta: Array<{ text: string; confidence: number } | null> = [];
     if (assignment.image_urls && assignment.image_urls.length > 0) {
+      const imageDataUris: string[] = [];
       for (const imageUrl of assignment.image_urls) {
         const path = imageUrl.replace(/^.*\/assignments\//, "");
         const result = await fileToDataUri(supabase, path);
@@ -524,6 +643,26 @@ serve(async (req) => {
             type: "image_url",
             image_url: { url: result.uri },
           });
+          // Only PNG/JPEG can be OCR'd by Nemotron — PDFs go straight to Gemini
+          if (/^image\/(png|jpe?g)$/i.test(result.mimeType)) {
+            imageDataUris.push(result.uri);
+          }
+        }
+      }
+
+      // Run NVIDIA Nemotron OCR v1 in parallel for high-accuracy text extraction
+      if (imageDataUris.length > 0) {
+        const ocrResults = await Promise.all(
+          imageDataUris.map((uri) => runNemotronOcr(uri))
+        );
+        ocrResultsForMeta.push(...ocrResults);
+        const ocrBlock = buildOcrBlock(ocrResults);
+        if (ocrBlock) {
+          // Append to the user's text prompt (first content part)
+          contentParts[0].text += ocrBlock.block;
+          console.log(
+            `Nemotron OCR pre-pass: ${ocrBlock.meta.pages} page(s), avg confidence ${ocrBlock.meta.avg_confidence}`
+          );
         }
       }
     }
@@ -557,6 +696,12 @@ serve(async (req) => {
     const aiData = await aiResponse.json();
     const result = parseAiResult(aiData);
 
+    // Attach OCR metadata for auditability
+    const ocrBlockMeta = buildOcrBlock(ocrResultsForMeta);
+    const rawResponseWithMeta = ocrBlockMeta
+      ? { ...aiData, ocr_meta: ocrBlockMeta.meta }
+      : aiData;
+
     const { data: gradingResult, error: insertError } = await supabase
       .from("grading_results")
       .insert({
@@ -570,7 +715,7 @@ serve(async (req) => {
         detailed_feedback: result.detailed_feedback,
         suggestions: result.suggestions,
         study_recommendations: result.study_recommendations,
-        raw_response: aiData,
+        raw_response: rawResponseWithMeta,
       })
       .select()
       .single();
