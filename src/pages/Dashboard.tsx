@@ -3,7 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveClass } from "@/contexts/ActiveClassContext";
 import ClassSwitcher from "@/components/ClassSwitcher";
-import { LayoutDashboard, Users, FileBarChart, ArrowRight } from "lucide-react";
+import { LayoutDashboard, Users, FileBarChart, ArrowRight, Sparkles, Zap, Layers } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import TodaysActionItems from "@/components/dashboard/TodaysActionItems";
 import AiClassAnalyst from "@/components/dashboard/AiClassAnalyst";
 import type { GradingRow } from "@/components/dashboard/types";
 import { useMemo } from "react";
+import EmptyState from "@/components/EmptyState";
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -74,6 +75,46 @@ const Dashboard = () => {
         <div className="flex items-center gap-2 text-muted-foreground text-sm">
           <div className="w-4 h-4 border-2 border-muted-foreground/30 border-t-muted-foreground rounded-full animate-spin" />
           Loading dashboard...
+        </div>
+      </div>
+    );
+  }
+
+  const isEmpty = results.length === 0;
+
+  if (isEmpty) {
+    return (
+      <div className="min-h-screen pt-24 pb-24">
+        <div className="container mx-auto px-4 sm:px-6 max-w-3xl">
+          <div className="text-center mb-10">
+            <h1 className="text-3xl font-bold text-foreground tracking-tight mb-2">
+              Welcome, {displayName} 👋
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Pick where you'd like to start. Your dashboard fills in as you go.
+            </p>
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-3">
+            <StarterCard
+              to="/grade"
+              icon={Sparkles}
+              title="Grade with AI"
+              body="Snap or upload papers. Get scores + feedback."
+            />
+            <StarterCard
+              to="/quick-analysis"
+              icon={Zap}
+              title="Quick Analysis"
+              body="Type or paste scores. Instant class insights."
+            />
+            <StarterCard
+              to="/classes"
+              icon={Layers}
+              title="Set up classes"
+              body="Group students by class or course."
+            />
+          </div>
         </div>
       </div>
     );
