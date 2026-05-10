@@ -57,7 +57,7 @@ const Index = () => {
           decoding="async"
           style={{ y: bgY }}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0B141E]/30 via-[#0B141E]/50 to-[#0B141E]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0B141E]/55 via-[#0B141E]/70 to-[#0B141E]" />
 
         <div className="relative z-10 container mx-auto px-4 sm:px-6 pt-28 sm:pt-32 pb-16 sm:pb-20 flex flex-col items-center text-center">
           {/* Badge */}
@@ -78,7 +78,7 @@ const Index = () => {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.25 }}
-            className="text-[2.25rem] xs:text-4xl sm:text-6xl md:text-7xl font-extrabold text-foreground leading-[1.08] mb-5 sm:mb-6 drop-shadow-lg break-words"
+            className="text-[2.25rem] xs:text-4xl sm:text-6xl md:text-7xl font-extrabold text-white leading-[1.08] mb-5 sm:mb-6 break-words [text-shadow:_0_2px_18px_rgb(0_0_0_/_0.55)]"
           >
             Grading Assistant for{" "}
             <br className="hidden sm:block" />
@@ -93,7 +93,7 @@ const Index = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5 }}
-            className="text-base sm:text-lg md:text-xl text-secondary max-w-xl mb-8 sm:mb-10 leading-relaxed drop-shadow-md px-1"
+            className="text-base sm:text-lg md:text-xl text-white/90 max-w-xl mb-8 sm:mb-10 leading-relaxed px-1 [text-shadow:_0_1px_10px_rgb(0_0_0_/_0.5)]"
           >
             Your students deserve feedback that actually helps them improve — not a grade scribbled three weeks later. Rydpen grades typed assignments and lab reports instantly, so you can spend your time where it matters: teaching.
           </motion.p>
