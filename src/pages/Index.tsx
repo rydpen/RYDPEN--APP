@@ -12,7 +12,7 @@ import { SUBJECTS } from "@/components/SubjectSelector";
 import logoGoogleCloud from "@/assets/logo-google-cloud.jpg";
 import logoKemis from "@/assets/logo-kemis.jpg";
 import { motion, useScroll, useTransform } from "framer-motion";
-
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 const features = [
   { icon: Camera, title: "Computer Vision Grading", desc: "Snap, upload, get results. Our AI reads handwriting and printed text with precision." },
   { icon: Zap, title: "Instant Detailed Feedback", desc: "Actionable insights in seconds, not weeks. Students learn while the material is fresh." },
