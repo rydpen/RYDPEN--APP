@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, Zap, Target, BarChart3, Globe, School, Upload, Brain, MessageSquare, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Camera, Zap, Target, BarChart3, Globe, School, Upload, Brain, MessageSquare, ArrowRight, CheckCircle2, Clock, FileText, Scale, LineChart } from "lucide-react";
 import heroClouds from "@/assets/hero-clouds.png";
 import AnimatedCounter from "@/components/AnimatedCounter";
 import ScrollReveal from "@/components/ScrollReveal";
@@ -187,49 +187,79 @@ const Index = () => {
       {/* How It Works */}
       <HowItWorksSection />
 
-      {/* Impact / Problem */}
+      {/* Benefits */}
       <section className="py-16 sm:py-24">
         <div className="container mx-auto px-4 sm:px-6">
-          <div className="grid md:grid-cols-2 gap-10 md:gap-16 items-center">
-            <ScrollReveal direction="left">
-              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">The Problem</p>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-foreground mb-6">
-                Education needs a revolution
+          <ScrollReveal>
+            <div className="text-center mb-10 sm:mb-16 max-w-2xl mx-auto">
+              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">Benefits</p>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-foreground">
+                Why teachers choose Rydpen
               </h2>
-              <div className="space-y-5">
-                {[
-                  { stat: "1:60+", text: "Teacher-to-student ratios in many African classrooms" },
-                  { stat: "3-4 weeks", text: "Average time students wait for assignment feedback" },
-                  { stat: "70%", text: "Of teacher time spent on repetitive grading tasks" },
-                ].map((item) => (
-                  <div key={item.stat} className="flex gap-3 sm:gap-4 items-start">
-                    <span className="text-xl sm:text-2xl font-extrabold text-foreground shrink-0 w-20 sm:w-24">{item.stat}</span>
-                    <p className="text-muted-foreground text-sm leading-relaxed pt-1">{item.text}</p>
-                  </div>
-                ))}
-              </div>
-            </ScrollReveal>
+            </div>
+          </ScrollReveal>
 
-            <ScrollReveal direction="right">
-              <div className="glass-card rounded-2xl p-6 sm:p-8">
-                <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">The Solution</p>
-                <h3 className="text-xl sm:text-2xl font-bold text-foreground mb-4">Rydpen changes everything</h3>
-                <div className="space-y-4">
-                  {[
-                    "Instant AI-powered grading with detailed feedback",
-                    "Works with Kenya's CBC continuous assessment model",
-                    "Supports handwritten and printed assignments",
-                    "Personalized attention for every student at scale",
-                    "Frees teachers to mentor, coach, and inspire",
-                  ].map((item) => (
-                    <div key={item} className="flex items-start gap-3">
-                      <CheckCircle2 size={18} className="text-foreground shrink-0 mt-0.5" />
-                      <p className="text-sm text-muted-foreground">{item}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 max-w-5xl mx-auto">
+            {[
+              {
+                icon: Clock,
+                step: "01",
+                title: "Less time spent grading",
+                desc: "Instead of going through and grading every single question by yourself, tell our model how to grade it instead. Then review the grades and instruct the model on any changes to grading.",
+              },
+              {
+                icon: FileText,
+                step: "02",
+                title: "Detailed, actionable feedback",
+                desc: "Rydpen AI generates an entire paragraph of tailored feedback for each student, helping them learn from their mistakes with minimal frustration.",
+              },
+              {
+                icon: Scale,
+                step: "03",
+                title: "Fair, consistent grading",
+                desc: "Rydpen AI is completely objective in its grading — it doesn't get tired from late night sessions and it doesn't rush to make it for dinner. Give your students access to the hardest working grader ever.",
+              },
+              {
+                icon: LineChart,
+                step: "04",
+                title: "Data-driven teaching",
+                desc: "Transform grading data into actionable insights. Rydpen AI analyzes student responses to identify common misconceptions and knowledge gaps across your class so you can adapt your teaching strategy in real-time.",
+              },
+            ].map((b, i) => {
+              const Icon = b.icon;
+              return (
+                <ScrollReveal key={b.step} delay={i * 0.1}>
+                  <motion.div
+                    whileHover={{ y: -4 }}
+                    transition={{ type: "spring", stiffness: 280, damping: 22 }}
+                    className="group relative h-full glass-card rounded-2xl p-6 sm:p-7 overflow-hidden"
+                  >
+                    <span
+                      aria-hidden
+                      className="absolute -top-6 -right-2 text-7xl sm:text-8xl font-extrabold text-foreground/[0.04] select-none tracking-tight"
+                    >
+                      {b.step}
+                    </span>
+                    <div className="relative z-10">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="w-11 h-11 rounded-xl bg-white/5 flex items-center justify-center ring-0 group-hover:ring-2 ring-foreground/20 transition-all">
+                          <Icon size={20} className="text-foreground" />
+                        </div>
+                        <span className="text-xs font-bold text-muted-foreground tracking-widest">
+                          {b.step}
+                        </span>
+                      </div>
+                      <h3 className="text-lg sm:text-xl font-bold text-foreground mb-2">
+                        {b.title}
+                      </h3>
+                      <p className="text-sm text-muted-foreground leading-relaxed">
+                        {b.desc}
+                      </p>
                     </div>
-                  ))}
-                </div>
-              </div>
-            </ScrollReveal>
+                  </motion.div>
+                </ScrollReveal>
+              );
+            })}
           </div>
         </div>
       </section>
