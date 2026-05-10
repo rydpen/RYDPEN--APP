@@ -8,9 +8,9 @@ import {
   useReducedMotion,
 } from "framer-motion";
 import { Quote, MapPin } from "lucide-react";
-import portrait1 from "@/assets/portrait-1.png";
-import portrait2 from "@/assets/portrait-2.png";
-import portrait3 from "@/assets/portrait-3.png";
+import portrait1 from "@/assets/portrait-1.jpg";
+import portrait2 from "@/assets/portrait-2.jpg";
+import portrait3 from "@/assets/portrait-3.jpg";
 
 const testimonials = [
   {
@@ -168,6 +168,8 @@ const TestimonialsShowcase = () => {
                   <img
                     src={t.img}
                     alt={t.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover rounded-full select-none pointer-events-none"
                     draggable={false}
                   />
