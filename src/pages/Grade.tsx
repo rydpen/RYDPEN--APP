@@ -718,18 +718,16 @@ const GradeContent = () => {
               </button>
             </div>
             {isWelcome && (
-              <div className="mt-2.5 -mx-2 sm:mx-0 px-2 sm:px-0 overflow-x-auto scrollbar-hide">
-                <div className="flex gap-1.5 w-max sm:flex-wrap sm:w-auto sm:justify-center">
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => { setInput(s); inputRef.current?.focus(); }}
-                      className="shrink-0 px-3 py-1.5 rounded-full border border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/30 hover:bg-muted/50 transition-all whitespace-nowrap"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
+              <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
+                {SUGGESTIONS.slice(0, 3).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => { setInput(s); inputRef.current?.focus(); }}
+                    className="px-3 py-1.5 rounded-full border border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/30 hover:bg-muted/50 transition-all whitespace-nowrap"
+                  >
+                    {s}
+                  </button>
+                ))}
               </div>
             )}
             <p className="text-center text-[10px] text-muted-foreground/60 mt-1.5">
