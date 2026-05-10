@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { useActiveClass } from "@/contexts/ActiveClassContext";
+import ClassSwitcher from "@/components/ClassSwitcher";
 import { LayoutDashboard, Users, FileBarChart, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,6 +18,7 @@ import { useMemo } from "react";
 
 const Dashboard = () => {
   const { user } = useAuth();
+  const { activeClassId } = useActiveClass();
   const [results, setResults] = useState<GradingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [displayName, setDisplayName] = useState("");
@@ -31,7 +34,7 @@ const Dashboard = () => {
       const [{ data: gradingData }, { data: profile }] = await Promise.all([
         supabase
           .from("grading_results")
-          .select("id, overall_score, grade, created_at, assignments(title, subject, student_name, grade_level)")
+          .select("id, overall_score, grade, created_at, assignments(title, subject, student_name, grade_level, class_id)")
           .eq("user_id", user.id)
           .order("created_at", { ascending: true }),
         supabase
@@ -48,8 +51,12 @@ const Dashboard = () => {
   }, [user]);
 
   const filteredResults = useMemo(() => {
-    if (!dateRange.from && !dateRange.to) return results;
     return results.filter((r) => {
+      if (activeClassId) {
+        const cid = (r.assignments as any)?.class_id;
+        if (cid !== activeClassId) return false;
+      }
+      if (!dateRange.from && !dateRange.to) return true;
       const d = new Date(r.created_at);
       if (dateRange.from && d < dateRange.from) return false;
       if (dateRange.to) {
@@ -59,7 +66,7 @@ const Dashboard = () => {
       }
       return true;
     });
-  }, [results, dateRange]);
+  }, [results, dateRange, activeClassId]);
 
   if (loading) {
     return (
@@ -86,6 +93,7 @@ const Dashboard = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <ClassSwitcher />
             <DateRangeFilter value={dateRange} onChange={setDateRange} />
             <Link to="/grade">
               <Button className="cta-solid rounded-xl font-semibold gap-2 text-sm h-8">
