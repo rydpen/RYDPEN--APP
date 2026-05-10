@@ -467,7 +467,7 @@ const GradeContent = () => {
               {usageInfo.remaining}/{usageInfo.limit}
             </span>
           )}
-          <div className="mr-2 shrink-0 hidden xs:block">
+          <div className="mr-2 shrink-0">
             <ClassSwitcher />
           </div>
           <Button
