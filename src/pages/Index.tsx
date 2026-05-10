@@ -74,14 +74,10 @@ const Index = () => {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.25 }}
-            className="text-[2.25rem] xs:text-4xl sm:text-6xl md:text-7xl font-extrabold text-foreground leading-[1.08] mb-5 sm:mb-6 drop-shadow-lg break-words"
-          >
-            Grade smarter.{" "}
-            <br className="hidden sm:block" />
-            <RotatingWords
-              words={["Teach more.", "Save hours.", "Scale fast.", "Stay fair."]}
-              className="text-secondary"
-            />
+           className="text-[2.25rem] xs:text-4xl sm:text-6xl md:text-7xl font-extrabold text-foreground leading-[1.08] mb-5 sm:mb-6 drop-shadow-lg whitespace-pre-line"
+         >
+           Grading Assistant.{"\n"}
+           <span className="text-secondary">Teach more.</span>
           </motion.h1>
 
           {/* Subheadline */}
