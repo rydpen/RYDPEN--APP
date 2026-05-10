@@ -11,6 +11,7 @@ import FeatureCard from "@/components/FeatureCard";
 import { SUBJECTS } from "@/components/SubjectSelector";
 import logoGoogleCloud from "@/assets/logo-google-cloud.jpg";
 import logoKemis from "@/assets/logo-kemis.jpg";
+import logoGoogleClassroom from "@/assets/logo-google-classroom.jpg";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 const features = [
@@ -283,6 +284,7 @@ const Index = () => {
               {[
                 { src: logoGoogleCloud, alt: "Google Cloud" },
                 { src: logoKemis, alt: "KEMIS — Kenya Education Management Information System" },
+                { src: logoGoogleClassroom, alt: "Google Classroom" },
               ].map((logo) => (
                 <div
                   key={logo.alt}
@@ -296,9 +298,6 @@ const Index = () => {
                   />
                 </div>
               ))}
-              <div className="text-sm sm:text-base text-muted-foreground font-medium px-4 py-2 rounded-full border border-border/60">
-                + more coming soon
-              </div>
             </div>
           </ScrollReveal>
         </div>
