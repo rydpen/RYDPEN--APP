@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
-import { Sparkles, Paperclip, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown, FileText, Mic, MicOff } from "lucide-react";
+import { Sparkles, Paperclip, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown, FileText, Mic, MicOff, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -403,6 +403,38 @@ const GradeContent = () => {
   const isWelcome = messages.length === 0;
   const firstName = displayName?.split(" ")[0] || "";
 
+  const hour = new Date().getHours();
+  const timeGreeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const greetingEmoji = hour < 12 ? "🌅" : hour < 17 ? "👋" : "🌙";
+
+  const heroCards = [
+    {
+      icon: FileText,
+      title: "Grade an assignment",
+      desc: "Upload a paper or snap a photo for instant scored feedback.",
+      action: () => {
+        setInput("Grade this assignment");
+        setTimeout(() => inputRef.current?.focus(), 0);
+      },
+    },
+    {
+      icon: BookOpen,
+      title: "Plan a lesson",
+      desc: "Generate a CBC-aligned lesson plan in seconds.",
+      action: () => {
+        setInput("Plan a lesson on ");
+        setTimeout(() => inputRef.current?.focus(), 0);
+      },
+    },
+    {
+      icon: BarChart3,
+      title: "Quick class analysis",
+      desc: "Type in scores and see class performance instantly.",
+      action: () => navigate("/quick-analysis"),
+    },
+  ];
+
   return (
     <div className="h-screen flex w-full overflow-hidden bg-background">
       <GradeHistorySidebar refreshKey={refreshKey} onSelectResult={handleSelectHistory} />
@@ -445,26 +477,37 @@ const GradeContent = () => {
         <div ref={scrollRef} className="flex-1 overflow-y-auto">
           <div className="max-w-2xl mx-auto px-3 sm:px-4">
             {isWelcome ? (
-              <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-2">
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-5">
-                  <Sparkles className="w-7 h-7 sm:w-8 sm:h-8 text-primary" />
+              <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-2 py-8">
+                <div className="text-5xl sm:text-6xl mb-5 select-none" aria-hidden>
+                  {greetingEmoji}
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
-                  {displayName ? `Hey ${firstName} 👋` : "How can I help?"}
+                <h1 className="text-2xl sm:text-3xl font-semibold text-foreground mb-1.5 tracking-tight">
+                  {displayName ? `${timeGreeting}, ${firstName}` : `${timeGreeting}`}
                 </h1>
-                <p className="text-muted-foreground text-xs sm:text-sm mb-6 max-w-md">
-                  Upload a test, snap a photo, or chat — grading, lesson planning, and more.
+                <p className="text-muted-foreground text-sm sm:text-base mb-8">
+                  What would you like to work on?
                 </p>
-                <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 max-w-lg">
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => { setInput(s); inputRef.current?.focus(); }}
-                      className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-full border border-border text-xs sm:text-sm text-muted-foreground hover:text-foreground hover:border-foreground/30 hover:bg-muted/50 transition-all"
-                    >
-                      {s}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 w-full max-w-2xl">
+                  {heroCards.map((c) => {
+                    const Icon = c.icon;
+                    return (
+                      <button
+                        key={c.title}
+                        onClick={c.action}
+                        className="group flex flex-col items-start text-left gap-2 p-4 rounded-2xl border border-border bg-card hover:bg-accent/40 hover:border-foreground/20 transition-all"
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <Icon size={15} className="text-primary" />
+                        </div>
+                        <span className="text-sm font-medium text-foreground leading-tight">
+                          {c.title}
+                        </span>
+                        <span className="text-xs text-muted-foreground leading-relaxed">
+                          {c.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : (
@@ -607,7 +650,7 @@ const GradeContent = () => {
                 Listening… {voice.interim && <span className="italic truncate">"{voice.interim}"</span>}
               </div>
             )}
-            <div className="flex items-end gap-1.5 sm:gap-2 rounded-2xl border border-border bg-card p-1.5 sm:p-2">
+            <div className="flex items-end gap-1.5 sm:gap-2 rounded-3xl border border-border bg-card p-2 sm:p-2.5 shadow-sm">
               <div className="flex shrink-0">
                 <button
                   type="button"
@@ -669,11 +712,26 @@ const GradeContent = () => {
                   attachments.some((a) => a.status === "uploading") ||
                   (!input.trim() && attachments.length === 0)
                 }
-                className="p-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-30 transition-colors shrink-0"
+                className="w-9 h-9 flex items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-30 transition-colors shrink-0"
               >
                 {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               </button>
             </div>
+            {isWelcome && (
+              <div className="mt-2.5 -mx-2 sm:mx-0 px-2 sm:px-0 overflow-x-auto scrollbar-hide">
+                <div className="flex gap-1.5 w-max sm:flex-wrap sm:w-auto sm:justify-center">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => { setInput(s); inputRef.current?.focus(); }}
+                      className="shrink-0 px-3 py-1.5 rounded-full border border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/30 hover:bg-muted/50 transition-all whitespace-nowrap"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <p className="text-center text-[10px] text-muted-foreground/60 mt-1.5">
               Rydpen AI can make mistakes. Verify important information.
             </p>
