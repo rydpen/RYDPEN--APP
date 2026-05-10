@@ -174,6 +174,18 @@ const GradeContent = () => {
     fetchName();
   }, [user]);
 
+  // Pick up a seeded prompt from Quick Analysis ("Discuss in Rydpen AI")
+  useEffect(() => {
+    try {
+      const seed = sessionStorage.getItem("rydpen_seed_prompt");
+      if (seed) {
+        sessionStorage.removeItem("rydpen_seed_prompt");
+        setInput(seed);
+        setTimeout(() => inputRef.current?.focus(), 50);
+      }
+    } catch {}
+  }, []);
+
   const simulateProgress = (id: string, sizeBytes: number) => {
     // Ease-out simulation scaled by file size, capped 1.5–3s
     const duration = Math.min(3000, Math.max(1500, sizeBytes / 50_000));
