@@ -1125,6 +1125,21 @@ serve(async (req) => {
     const triage = triageStage.result;
     pipelineMeta.models.triage = "google/gemini-2.5-flash";
 
+    // Persist student/subject/grade-level info extracted by triage back onto the
+    // assignment row so the dashboard, students table, and analytics show real
+    // names instead of "Unknown".
+    try {
+      const updates: Record<string, any> = {};
+      if (triage.student_name && !assignment.student_name) updates.student_name = String(triage.student_name).trim().slice(0, 120);
+      if (triage.detected_subject && !assignment.subject) updates.subject = String(triage.detected_subject).trim().slice(0, 80);
+      if (triage.detected_grade_level && !assignment.grade_level) updates.grade_level = String(triage.detected_grade_level).trim().slice(0, 40);
+      if (Object.keys(updates).length > 0) {
+        await supabase.from("assignments").update(updates).eq("id", assignmentId);
+      }
+    } catch (e) {
+      console.warn("Failed to persist triage metadata to assignment:", e instanceof Error ? e.message : String(e));
+    }
+
     // [3] Grading ensemble — 3 parallel passes with distinct personas
     const personas = [
       { name: "A-strict", model: "google/gemini-2.5-pro", prompt: "You are a strict, exacting examiner. Penalise vague or incomplete answers. Reward precision." },

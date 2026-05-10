@@ -14,6 +14,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { useTypingEffect } from "@/hooks/useTypingEffect";
 import AttachmentChip, { Attachment } from "@/components/AttachmentChip";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
+import ClassSwitcher from "@/components/ClassSwitcher";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -466,6 +467,9 @@ const GradeContent = () => {
               {usageInfo.remaining}/{usageInfo.limit}
             </span>
           )}
+          <div className="mr-2 shrink-0">
+            <ClassSwitcher />
+          </div>
           <Button
             variant="ghost"
             size="sm"
