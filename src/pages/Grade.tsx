@@ -233,9 +233,21 @@ const GradeContent = () => {
   };
 
   const isGradingRequest = (text: string, hasImages: boolean): boolean => {
+    // Attachments are the strongest signal — always grade.
     if (hasImages) return true;
-    const gradingKeywords = ["grade", "mark", "score", "assess", "evaluate", "check", "review assignment", "test", "exam", "essay", "homework", "assignment"];
-    return gradingKeywords.some((kw) => text.toLowerCase().includes(kw));
+    // Otherwise require an explicit grade verb at the START of the message.
+    // Mentioning "test" or "essay" in a question must NOT trigger grading.
+    const t = text.trim().toLowerCase();
+    if (!t) return false;
+    const explicitStarts = [
+      "grade this", "grade the", "grade my",
+      "mark this", "mark the", "mark my",
+      "score this", "score the",
+      "evaluate this", "evaluate the",
+      "assess this", "assess the",
+      "check this answer", "check the answer",
+    ];
+    return explicitStarts.some((p) => t.startsWith(p));
   };
 
   const handleSend = async () => {
