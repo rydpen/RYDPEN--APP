@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import OnboardingDialog from "./OnboardingDialog";
 import ProUpsellDialog from "./ProUpsellDialog";
+import { startFirstRunTour } from "./FirstRunTour";
 
 const SKIP_PATHS = ["/auth", "/forgot-password", "/reset-password", "/unsubscribe"];
 
@@ -74,6 +75,8 @@ const OnboardingGate = () => {
           onComplete={() => {
             setNeedsOnboarding(false);
             if (!upsellSeen) setShowUpsell(true);
+            // Kick off the friendly first-run tour after onboarding finishes.
+            setTimeout(() => startFirstRunTour(), 600);
           }}
         />
       )}

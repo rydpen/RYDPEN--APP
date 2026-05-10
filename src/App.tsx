@@ -26,6 +26,7 @@ import NotFound from "./pages/NotFound";
 import Unsubscribe from "./pages/Unsubscribe";
 import ScrollToTop from "@/components/ScrollToTop";
 import OnboardingGate from "@/components/OnboardingGate";
+import FirstRunTour from "@/components/FirstRunTour";
 import { ActiveClassProvider } from "@/contexts/ActiveClassContext";
 import Classes from "./pages/Classes";
 import QuickAnalysis from "./pages/QuickAnalysis";
@@ -66,6 +67,7 @@ const AppLayout = () => {
     <>
       <ScrollToTop />
       <OnboardingGate />
+      <FirstRunTour />
       {!isGradePage && <Navbar />}
       <AnimatedRoutes />
       {!isGradePage && <Footer />}

@@ -187,9 +187,9 @@ const OnboardingDialog = ({ open, onComplete }: OnboardingDialogProps) => {
               <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
                 <UserCheck className="text-primary" size={22} />
               </div>
-              <h2 className="text-xl font-bold text-foreground">Welcome to Rydpen 👋</h2>
+              <h2 className="text-xl font-bold text-foreground tracking-tight">Welcome to Rydpen 👋</h2>
               <p className="text-sm text-muted-foreground">
-                Let's get you set up. First — what's your role?
+                Two minutes of setup, then you're grading. What's your role?
               </p>
             </div>
             <div className="grid grid-cols-1 gap-1.5">
