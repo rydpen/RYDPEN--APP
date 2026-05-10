@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -230,7 +231,7 @@ function MobileLink({
 }: {
   to: string;
   active: boolean;
-  icon?: React.ComponentType<{ size?: number; className?: string }>;
+  icon?: LucideIcon;
   children: React.ReactNode;
   onClick?: () => void;
 }) {
