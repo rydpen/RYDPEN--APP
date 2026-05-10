@@ -534,9 +534,27 @@ const QuickAnalysis = () => {
             ))}
           </div>
           <div className="px-4 py-2 border-t border-border flex justify-between items-center">
-            <Button variant="outline" size="sm" onClick={addRow} className="gap-1.5 text-xs h-7">
-              <Plus size={12} /> Add row
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button variant="outline" size="sm" onClick={addRow} className="gap-1.5 text-xs h-7">
+                <Plus size={12} /> Add row
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                className="gap-1.5 text-xs h-7"
+                title="Import Excel or CSV"
+              >
+                <FileSpreadsheet size={12} /> Import
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+                className="hidden"
+                onChange={onPickFile}
+              />
+            </div>
             <Button onClick={analyze} disabled={analyzing} className="cta-solid gap-1.5 text-xs h-8">
               {analyzing ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
               {analyzing ? "Analyzing…" : "Analyze class"}
@@ -586,7 +604,13 @@ const QuickAnalysis = () => {
               </div>
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="outline" onClick={exportToExcel} className="gap-1.5 text-sm">
+                <Download size={14} /> Export to Excel
+              </Button>
+              <Button variant="outline" onClick={discussInAi} className="gap-1.5 text-sm">
+                <MessageSquare size={14} /> Discuss in Rydpen AI
+              </Button>
               <Button onClick={saveToDashboard} disabled={saving || saved} className="cta-solid gap-1.5 text-sm">
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                 {saved ? "Saved" : "Save to dashboard"}
@@ -594,6 +618,107 @@ const QuickAnalysis = () => {
             </div>
           </div>
         )}
+
+        {/* Import dialog */}
+        <Dialog open={!!importDialog} onOpenChange={(o) => !o && setImportDialog(null)}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <FileSpreadsheet size={18} /> Import from {importDialog?.fileName}
+              </DialogTitle>
+              <DialogDescription>
+                Map the columns we found to Name, Score and an optional Comment.
+              </DialogDescription>
+            </DialogHeader>
+            {importDialog && (
+              <div className="space-y-4">
+                {importDialog.sheets.length > 1 && (
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Sheet</label>
+                    <select
+                      value={importDialog.selectedSheet}
+                      onChange={(e) => changeImportSheet(e.target.value)}
+                      className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                      {importDialog.sheets.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: "Name column", value: importDialog.nameCol, key: "nameCol" as const, required: true },
+                    { label: "Score column", value: importDialog.scoreCol, key: "scoreCol" as const, required: true },
+                    { label: "Comment (optional)", value: importDialog.commentCol, key: "commentCol" as const, required: false },
+                  ].map((field) => (
+                    <div key={field.key}>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">{field.label}</label>
+                      <select
+                        value={field.value}
+                        onChange={(e) =>
+                          setImportDialog({ ...importDialog, [field.key]: Number(e.target.value) } as any)
+                        }
+                        className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                      >
+                        {!field.required && <option value={-1}>— None —</option>}
+                        {importDialog.headers.map((h, i) => (
+                          <option key={i} value={i}>
+                            {h || `Column ${i + 1}`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+
+                {importDialog.rowsPreview.length > 0 && (
+                  <div className="border border-border rounded-lg overflow-hidden">
+                    <div className="bg-muted/40 px-3 py-1.5 text-xs font-medium">Preview</div>
+                    <div className="overflow-x-auto">
+                      <table className="text-xs w-full">
+                        <thead className="bg-muted/20">
+                          <tr>
+                            <th className="text-left px-2 py-1">Name</th>
+                            <th className="text-left px-2 py-1">Score</th>
+                            <th className="text-left px-2 py-1">Comment</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {importDialog.rowsPreview.map((r, i) => (
+                            <tr key={i} className="border-t border-border">
+                              <td className="px-2 py-1">{(r[importDialog.nameCol] ?? "").toString()}</td>
+                              <td className="px-2 py-1">{(r[importDialog.scoreCol] ?? "").toString()}</td>
+                              <td className="px-2 py-1 text-muted-foreground">
+                                {importDialog.commentCol >= 0 ? (r[importDialog.commentCol] ?? "").toString() : ""}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={importDialog.append}
+                    onChange={(e) => setImportDialog({ ...importDialog, append: e.target.checked })}
+                  />
+                  Append to existing rows instead of replacing
+                </label>
+              </div>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setImportDialog(null)}>Cancel</Button>
+              <Button onClick={confirmImport} className="cta-solid gap-1.5">
+                <Plus size={14} /> Import rows
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
