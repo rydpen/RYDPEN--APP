@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { Camera, Zap, Target, BarChart3, Globe, School, Upload, Brain, MessageSquare, ArrowRight, CheckCircle2, Clock, FileText, Scale, LineChart } from "lucide-react";
 import heroClouds from "@/assets/hero-clouds.png";
@@ -8,8 +8,7 @@ import HeroDemo from "@/components/HeroDemo";
 import RotatingWords from "@/components/RotatingWords";
 import TestimonialsShowcase from "@/components/TestimonialsShowcase";
 import FeatureCard from "@/components/FeatureCard";
-import SubjectSelector, { SUBJECTS } from "@/components/SubjectSelector";
-import { AnimatePresence } from "framer-motion";
+import { SUBJECTS } from "@/components/SubjectSelector";
 import logoGoogleCloud from "@/assets/logo-google-cloud.jpg";
 import logoKemis from "@/assets/logo-kemis.jpg";
 import { motion, useScroll, useTransform } from "framer-motion";
@@ -37,8 +36,6 @@ const stats = [
 
 const Index = () => {
   const heroRef = useRef<HTMLElement>(null);
-  const [subjectId, setSubjectId] = useState<string | null>(null);
-  const subject = SUBJECTS.find((s) => s.id === subjectId) || null;
   const { scrollYProgress } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
@@ -82,25 +79,10 @@ const Index = () => {
           >
             Grading Assistant for{" "}
             <br className="hidden sm:block" />
-            {subject ? (
-              <AnimatePresence mode="wait">
-                <motion.span
-                  key={subject.id}
-                  initial={{ y: 30, opacity: 0, filter: "blur(4px)" }}
-                  animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
-                  exit={{ y: -30, opacity: 0, filter: "blur(4px)" }}
-                  transition={{ duration: 0.45, ease: "easeInOut" }}
-                  className="inline-block text-secondary"
-                >
-                  {subject.word}
-                </motion.span>
-              </AnimatePresence>
-            ) : (
-              <RotatingWords
-                words={SUBJECTS.map((s) => s.word)}
-                className="text-secondary"
-              />
-            )}
+            <RotatingWords
+              words={SUBJECTS.map((s) => s.word)}
+              className="text-secondary"
+            />
           </motion.h1>
 
           {/* Subheadline */}
@@ -112,9 +94,6 @@ const Index = () => {
           >
             Your students deserve feedback that actually helps them improve — not a grade scribbled three weeks later. Rydpen grades typed assignments and lab reports instantly, so you can spend your time where it matters: teaching.
           </motion.p>
-
-          {/* Subject selector */}
-          <SubjectSelector value={subjectId} onChange={setSubjectId} />
 
           {/* CTAs */}
           <motion.div
@@ -138,7 +117,7 @@ const Index = () => {
           </motion.div>
 
           {/* HeroDemo below CTAs */}
-          <HeroDemo subject={subject} />
+          <HeroDemo />
         </div>
       </section>
 
