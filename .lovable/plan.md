@@ -1,97 +1,101 @@
-## Fix multi-document grading (RAG-style across mixed file types)
 
-### What's broken right now
+# Plan: Classes, Quick Analysis, Onboarding v2, Pro Upsell
 
-The edge function logs show:
+Four connected features so a teacher with multiple classes can work fast — by typing scores instead of always uploading photos — and new users get guided in clearly with a Pro nudge at the end.
 
-```text
-AI gateway error: 400 Unsupported MIME type: application/octet-stream
-grade-assignment error: Error: AI error: 400
-```
+---
 
-Root cause inside `supabase/functions/grade-assignment/index.ts`:
+## 1. Multi-class management
 
-1. `fileToDataUri` derives the MIME type from the filename **extension only**. When the extension is uppercase (`.HEIC`, `.JPG`), missing, or unmapped (`.docx`, `.txt`), it falls back to `application/octet-stream` and Gemini rejects the entire request — so even one bad file kills a whole multi-file batch.
-2. There is no per-file fallback — if any single attachment fails to attach, the whole grading request 400s instead of skipping that file.
-3. Non-image, non-PDF documents (`.docx`, `.txt`) are uploaded by the UI but the edge function has no path to read their text content into the prompt.
-4. The Lovable AI gateway expects PDFs as `file` parts, not `image_url` parts — sending PDFs via `image_url` is fragile and fails when the MIME isn't correctly tagged.
+A teacher (e.g. a lecturer) can run several classes in parallel — different course names, levels, subjects, students. Today everything is loose under a single user; we need a `class` concept everything hangs off.
 
-### The fix (RAG-style multi-document handling)
+**What the user gets**
+- New "Classes" page (sidebar nav): list of classes as cards with student count, last activity, avg score.
+- Create / edit / archive class → name, subject, grade level, optional description, optional color tag.
+- A global **Class switcher** in the dashboard header. Picking a class filters Dashboard, Students, Reports, Analytics, and Quick Analysis.
+- "All classes" option keeps the current cross-class view.
+- When grading (photo flow) or running quick analysis, the active class is auto-attached; teacher can override.
 
-```text
-For each uploaded file:
-   ├── PNG/JPEG/WEBP/GIF/HEIC  → attach as image_url  + Nemotron OCR pre-pass
-   ├── PDF                     → attach as file (base64) for Gemini's native PDF reader
-   ├── DOCX / DOC / TXT        → extract text server-side, inject as labeled context block
-   └── Unknown/unsupported     → SKIP, log, continue (never 400 the whole request)
+**Technical**
+- New table `classes` (id, user_id, name, subject, grade_level, description, color, archived_at, timestamps) + RLS by `user_id`.
+- Add nullable `class_id` columns to `assignments` and a new column on `grading_results` (or rely on assignment's class_id). Backfill not needed — existing rows stay "unassigned".
+- React context `ActiveClassProvider` exposing `{ activeClassId, setActiveClassId, classes }`, persisted in localStorage.
+- All dashboard queries gain `.eq('class_id', activeClassId)` when set.
+- Lightweight `useClasses()` hook for fetching/CRUD.
 
-All extracted artifacts are concatenated into one prompt:
-   "## Document 1 (image): <Nemotron OCR transcript>"
-   "## Document 2 (pdf): [attached as native file]"
-   "## Document 3 (docx): <extracted text>"
-   ...then sent to Gemini 2.5 Pro for unified grading.
-```
+**Decision (skipped Q1):** Going with **full class manager, no roster**. Student names stay free-text on assignments — matches how grading already works and avoids forcing teachers to pre-load rosters.
 
-### Backend changes
+---
 
-`**supabase/functions/grade-assignment/index.ts**`
+## 2. Quick Analysis (manual score entry)
 
-1. **Robust MIME detection in `fileToDataUri**`:
-  - Lowercase the extension before lookup.
-  - Add `docx`, `doc`, `txt`, `rtf`, `md` to the MIME map.
-  - When extension is missing/unknown, sniff the first few bytes (magic numbers): `%PDF` → pdf, `PK\x03\x04` → docx/zip, `\xFF\xD8\xFF` → jpeg, `\x89PNG` → png, etc.
-  - Return `null` (skip this file) instead of `application/octet-stream`.
-2. **New helper `extractTextFromDocx(bytes)**`:
-  - Uses `https://esm.sh/mammoth@1.7.0` (works in Deno) to extract raw text from DOCX.
-  - Returns `null` on failure — we just skip that doc.
-3. **Rewrite the file-processing loop in GRADING MODE**:
-  - Iterate each `image_url` in the assignment, classify it (image | pdf | docx | text | skip).
-  - **Images** → push `image_url` part + queue for Nemotron OCR (existing behavior, parallelized with `Promise.allSettled` so one failure can't break the batch).
-  - **PDFs** → push as `{ type: "file", file: { filename, file_data: dataUri } }` part (Gemini's native PDF format via OpenRouter-compatible gateway).
-  - **DOCX/TXT** → extract text, append to the textPrompt as `## Document N (docx): <text>`.
-  - **Unknown** → log + skip, never throw.
-  - Build a per-document index header so Gemini knows how many documents and their order.
-4. **Wrap each `fileToDataUri` + processing step in try/catch** so a single corrupt file logs and is skipped rather than 500ing.
-5. Apply the same fixes to **demo grading mode** (single image branch already there — extend it to also accept PDF data URIs).
+For teachers (especially lower-primary) who just want fast class-level insights without photographing papers.
 
-### Frontend changes
+**What the user gets**
+- New `/quick-analysis` page reachable from Dashboard ("Quick Analysis" CTA) and sidebar.
+- Top bar: assignment title, subject, date, max score, **active class** picker.
+- A spreadsheet-style grid:
+  - Columns: Student name · Score · Optional comment
+  - Add row, delete row, paste-from-Excel support (split tabs/newlines into rows), keyboard nav (Enter = next row).
+- "Analyze" button → instantly renders:
+  - Class average, median, highest, lowest, % pass (configurable threshold), distribution histogram, top 3 / bottom 3.
+  - **AI summary** (Gemini Flash via existing `analyze-class` pattern): strengths, weaknesses, who needs intervention, suggested next steps. Streams in.
+- "Save to dashboard" persists results so trends roll up into Students/Reports/Analytics.
 
-`**src/pages/Grade.tsx**` — already accepts `image/*,application/pdf,.doc,.docx,.txt` ✅. No change to the upload widget needed. Add a small UX touch: show a chip with the file type so the user sees "PDF", "DOCX", etc.
+**Technical**
+- New table `quick_assessments` (id, user_id, class_id, title, subject, max_score, pass_mark, created_at, ai_summary jsonb).
+- Reuse `grading_results` for per-student rows by also writing lightweight rows: assignment row tagged `input_type='manual'`, grading_result rows with `overall_score`, `student_name`, no detailed_feedback. This keeps Dashboard / Students / Reports unchanged.
+- Reuse / extend the `analyze-class` edge function for the AI summary call (Gemini Flash, no images, cheap).
+- CSV/paste import handled client-side (no extra deps; small parser).
 
-`**src/components/GradeSubmission.tsx**` — currently only `accept="image/*"`. Update to:
+**Decisions (skipped Q2 & Q3):** **Spreadsheet grid + paste-from-Excel** in one UI; results **save into the unified dashboard** so analytics stay one source of truth.
 
-```text
-accept="image/*,application/pdf,.doc,.docx,.txt"
-```
+---
 
-…and bump the per-message cap from 5 to 10 files so users can submit a fuller batch. Update labels from "Photos of Work" to "Photos or Documents".
+## 3. Onboarding v2
 
-### Failure handling matrix
+Current `OnboardingDialog` already asks school + subjects + grade levels + language. We refine it so it maps cleanly to the new class concept and feels more like a guided setup.
 
+**Changes**
+- Step 1: Role selector (Primary teacher / Secondary teacher / Lecturer / Tutor / Admin) + school name.
+- Step 2: Subjects + grade levels (existing chips, copy refined).
+- Step 3: **Create your first class** — pre-filled from step 2 picks, editable. Skippable. If filled, creates a row in `classes` and sets it active.
+- Step 4: Feedback language (existing).
+- Step 5: **Pro upsell modal** (see §4) — shown right after Finish.
+- Persist all answers to `profiles` as today; new `role` values stored on profile.
 
-| Scenario                                | Behavior                                                                   |
-| --------------------------------------- | -------------------------------------------------------------------------- |
-| Mixed batch (3 images + 1 PDF + 1 DOCX) | All 5 processed, single Gemini call with text + images + PDF attached.     |
-| One file is corrupt / unsupported       | That file is skipped + logged, the rest proceed.                           |
-| All files fail to read                  | Return 422 with a clear message instead of 400.                            |
-| Nemotron OCR down                       | Skip OCR pre-pass, Gemini still grades from raw images (today's fallback). |
-| DOCX parse fails                        | Skip that doc, continue with the rest.                                     |
-| Gemini returns 429/402                  | Existing handling (rate-limit / credits-exhausted messages).               |
+---
 
+## 4. Pro upsell popup
 
-### No DB or config changes
+Appears immediately after onboarding completes, and also accessible later from a "Upgrade" button in the nav.
 
-No migrations, no new secrets (`NVIDIA_API_KEY` already present), no schema edits. All multi-document state fits inside the existing `assignments.image_urls` array and `grading_results.raw_response` JSONB.
+**What the user sees**
+- Modal titled "Unlock Rydpen Pro".
+- Bullet list of benefits sourced from `/pricing` (unlimited grading, advanced analytics, priority AI, multi-class reports, exports).
+- Two buttons: **Go Pro** → routes to `/pricing` with `?source=onboarding`. **Skip for now** → closes modal.
+- Records the choice on `profiles.pro_upsell_choice` (`interested` | `skipped` | `null`) + `pro_upsell_seen_at` so we don't show it twice and can email-follow-up later.
 
-### Files edited
+**Decision (skipped Q4):** **Info modal + Skip, plus track the choice.** No checkout wired now (payments aren't enabled yet); the existing `/pricing` page handles conversion.
 
-- `supabase/functions/grade-assignment/index.ts` — MIME sniffing + per-file try/catch + DOCX/TXT extraction + PDF as `file` part + parallelized OCR with `Promise.allSettled`.
-- `src/components/GradeSubmission.tsx` — accept PDFs/DOCX/TXT, raise cap to 10, relabel.
+---
 
-### Out of scope
+## Build order
 
-- No vector DB / true embeddings RAG (overkill for a per-assignment grading flow — Gemini's 1M-token context already handles 5-10 docs in one shot).
-- No async job queue (current synchronous flow stays well under edge function timeout for ≤10 typical documents; if users hit timeouts later we can move to a queue).
-- No streaming of partial results.
+1. DB migration: `classes`, `class_id` on `assignments`, `quick_assessments`, profile columns (`role` already exists; add `pro_upsell_choice`, `pro_upsell_seen_at`).
+2. `ActiveClassProvider` + class switcher in Navbar/Dashboard header.
+3. Classes page (list + create/edit dialog).
+4. Wire class filtering into Dashboard / Students / Reports / grading flow.
+5. Quick Analysis page (grid + paste import + analyze + save).
+6. Extend `analyze-class` edge function for Quick Analysis payloads (or add a dedicated `quick-analyze` function — decided during build based on prompt differences).
+7. Onboarding v2 (add role step + first-class step).
+8. Pro upsell modal + nav "Upgrade" button + tracking columns.
+9. Smoke-test: create class → quick-analyze → see results in dashboard filtered by class.
 
-also let the ai support all form of documents it seem its only supporting pdf alone  i want to support all doc even images  also the ai alogrithm should work that it first identify student name uplaod it in the system like this alogrithm i had design it   because its not in just ask ai student name and details it say i doesnot know yet the document i just upload has all that detail of students 
+---
+
+## Notes / non-goals
+
+- No payment integration in this round (Pro modal just routes to pricing).
+- No student roster table — student names stay free-text per assignment for now; can add later without breaking anything.
+- Existing photo grading flow keeps working unchanged; class is just a new optional tag.

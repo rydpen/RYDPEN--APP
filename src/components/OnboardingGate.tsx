@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import OnboardingDialog from "./OnboardingDialog";
+import ProUpsellDialog from "./ProUpsellDialog";
 
 const SKIP_PATHS = ["/auth", "/forgot-password", "/reset-password", "/unsubscribe"];
 
@@ -14,6 +15,8 @@ const OnboardingGate = () => {
   const { user, loading } = useAuth();
   const location = useLocation();
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [showUpsell, setShowUpsell] = useState(false);
+  const [upsellSeen, setUpsellSeen] = useState(true); // assume seen until checked
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
@@ -30,11 +33,12 @@ const OnboardingGate = () => {
       for (let attempt = 0; attempt < 3; attempt++) {
         const { data } = await supabase
           .from("profiles")
-          .select("onboarding_completed_at, role")
+          .select("onboarding_completed_at, role, pro_upsell_seen_at")
           .eq("user_id", user.id)
           .maybeSingle();
         if (data) {
           row = data as any;
+          setUpsellSeen(!!(data as any).pro_upsell_seen_at);
           break;
         }
         await new Promise((r) => setTimeout(r, 400));
@@ -60,9 +64,24 @@ const OnboardingGate = () => {
 
   const onSkippablePath = SKIP_PATHS.some((p) => location.pathname.startsWith(p));
 
-  if (!user || !checked || onSkippablePath || !needsOnboarding) return null;
+  if (!user || !checked || onSkippablePath) return null;
 
-  return <OnboardingDialog open={true} onComplete={() => setNeedsOnboarding(false)} />;
+  return (
+    <>
+      {needsOnboarding && (
+        <OnboardingDialog
+          open={true}
+          onComplete={() => {
+            setNeedsOnboarding(false);
+            if (!upsellSeen) setShowUpsell(true);
+          }}
+        />
+      )}
+      {showUpsell && (
+        <ProUpsellDialog open={showUpsell} onClose={() => setShowUpsell(false)} />
+      )}
+    </>
+  );
 };
 
 export default OnboardingGate;

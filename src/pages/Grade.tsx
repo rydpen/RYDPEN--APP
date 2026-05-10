@@ -4,6 +4,7 @@ import { Sparkles, Paperclip, Camera, Send, X, Loader2, Copy, Check, Download, S
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { useActiveClass } from "@/contexts/ActiveClassContext";
 import { useAuth } from "@/contexts/AuthContext";
 import GradingResultCard from "@/components/GradingResultCard";
 import GradeHistorySidebar from "@/components/GradeHistorySidebar";
@@ -73,6 +74,7 @@ const GradeContent = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { activeClassId } = useActiveClass();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -315,7 +317,7 @@ const GradeContent = () => {
 
         const { data: assignment, error: insertError } = await supabase
           .from("assignments")
-          .insert({ user_id: user.id, title, text_content: currentInput || null, image_urls: imageUrls.length > 0 ? imageUrls : null, input_type })
+          .insert({ user_id: user.id, title, text_content: currentInput || null, image_urls: imageUrls.length > 0 ? imageUrls : null, input_type, class_id: activeClassId } as any)
           .select()
           .single();
 

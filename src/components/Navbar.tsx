@@ -42,6 +42,12 @@ const Navbar = () => {
               <Link to="/grade" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
                 AI Grading
               </Link>
+              <Link to="/quick-analysis" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
+                Quick Analysis
+              </Link>
+              <Link to="/classes" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
+                Classes
+              </Link>
               <Link to="/dashboard" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
                 Dashboard
               </Link>
@@ -99,6 +105,12 @@ const Navbar = () => {
               <>
                 <Link to="/grade" onClick={() => setMobileOpen(false)} className={`text-sm font-medium transition-colors ${location.pathname === "/grade" ? "text-foreground" : "text-muted-foreground"}`}>
                   AI Grading
+                </Link>
+                <Link to="/quick-analysis" onClick={() => setMobileOpen(false)} className={`text-sm font-medium transition-colors ${location.pathname === "/quick-analysis" ? "text-foreground" : "text-muted-foreground"}`}>
+                  Quick Analysis
+                </Link>
+                <Link to="/classes" onClick={() => setMobileOpen(false)} className={`text-sm font-medium transition-colors ${location.pathname === "/classes" ? "text-foreground" : "text-muted-foreground"}`}>
+                  Classes
                 </Link>
                 <Link
                   to="/dashboard"

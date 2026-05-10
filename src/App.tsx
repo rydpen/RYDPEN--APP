@@ -26,6 +26,9 @@ import NotFound from "./pages/NotFound";
 import Unsubscribe from "./pages/Unsubscribe";
 import ScrollToTop from "@/components/ScrollToTop";
 import OnboardingGate from "@/components/OnboardingGate";
+import { ActiveClassProvider } from "@/contexts/ActiveClassContext";
+import Classes from "./pages/Classes";
+import QuickAnalysis from "./pages/QuickAnalysis";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +47,8 @@ const AnimatedRoutes = () => {
         <Route path="/dashboard/student/:name" element={<PageTransition><ProtectedRoute><StudentDetail /></ProtectedRoute></PageTransition>} />
         <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
         <Route path="/grade" element={<PageTransition><ProtectedRoute><Grade /></ProtectedRoute></PageTransition>} />
+        <Route path="/classes" element={<PageTransition><ProtectedRoute><Classes /></ProtectedRoute></PageTransition>} />
+        <Route path="/quick-analysis" element={<PageTransition><ProtectedRoute><QuickAnalysis /></ProtectedRoute></PageTransition>} />
         <Route path="/rubrics" element={<PageTransition><ProtectedRoute><RubricBuilder /></ProtectedRoute></PageTransition>} />
         <Route path="/settings" element={<PageTransition><ProtectedRoute><Settings /></ProtectedRoute></PageTransition>} />
         <Route path="/unsubscribe" element={<PageTransition><Unsubscribe /></PageTransition>} />
@@ -76,7 +81,9 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <AuthProvider>
-            <AppLayout />
+            <ActiveClassProvider>
+              <AppLayout />
+            </ActiveClassProvider>
           </AuthProvider>
         </BrowserRouter>
       </TooltipProvider>
