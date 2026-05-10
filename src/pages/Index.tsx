@@ -304,6 +304,64 @@ const Index = () => {
         </div>
       </section>
 
+      {/* FAQ */}
+      <section className="py-16 sm:py-24 border-b border-border/30">
+        <div className="container mx-auto px-4 sm:px-6 max-w-3xl">
+          <ScrollReveal>
+            <div className="text-center mb-10 sm:mb-14">
+              <p className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">FAQ</p>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-foreground">
+                Questions? We have answers.
+              </h2>
+            </div>
+          </ScrollReveal>
+
+          <ScrollReveal delay={0.1}>
+            <Accordion type="single" collapsible className="w-full space-y-3">
+              {[
+                {
+                  q: "How does Rydpen grade handwritten work?",
+                  a: "Our computer vision engine reads both printed text and handwriting with high accuracy. Simply scan or photograph the assignment, upload it, and our AI extracts the content, evaluates it against your rubric, and generates a grade with detailed feedback.",
+                },
+                {
+                  q: "What subjects and assignment types are supported?",
+                  a: "Rydpen handles math problems, lab reports, essays, worksheets, CATs/tests, and science assignments. You can define custom rubrics for any subject or format your institution uses.",
+                },
+                {
+                  q: "How fast is the turnaround time?",
+                  a: "Most assignments are graded within seconds. Large batches of 50+ submissions typically finish in under 5 minutes. You'll receive a notification as soon as grading is complete.",
+                },
+                {
+                  q: "Is student data private and secure?",
+                  a: "Absolutely. All data is encrypted in transit and at rest. We never use student work to train our models. We are fully compliant with GDPR and Kenya's Data Protection Act, and you can delete your data at any time from your settings.",
+                },
+                {
+                  q: "Can I review and override AI grades?",
+                  a: "Yes — you remain in full control. Every grade comes with a breakdown you can review. You can edit scores, adjust feedback, and re-run grading with updated instructions whenever needed.",
+                },
+                {
+                  q: "Which curricula does Rydpen support?",
+                  a: "We are built for CBC, WAEC, Cambridge, IB, and national curricula across Africa and beyond. Custom rubrics let you adapt grading to any standard your school follows.",
+                },
+              ].map((item, i) => (
+                <AccordionItem
+                  key={i}
+                  value={`item-${i}`}
+                  className="glass-card rounded-xl border-0 px-5 sm:px-6 data-[state=open]:bg-white/[0.04] transition-colors"
+                >
+                  <AccordionTrigger className="text-left text-sm sm:text-base font-semibold text-foreground hover:no-underline py-4">
+                    {item.q}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-sm text-muted-foreground leading-relaxed pb-4">
+                    {item.a}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </ScrollReveal>
+        </div>
+      </section>
+
       {/* Final CTA */}
       <section className="py-16 sm:py-24">
         <div className="container mx-auto px-4 sm:px-6">
