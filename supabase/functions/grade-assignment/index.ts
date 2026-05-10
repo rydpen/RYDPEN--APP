@@ -290,6 +290,280 @@ function parseAiResult(aiData: any): any {
   throw new Error("Could not parse AI response");
 }
 
+/** Time-and-log a named pipeline stage. */
+async function runStage<T>(name: string, fn: () => Promise<T>): Promise<{ name: string; ms: number; ok: boolean; result: T | null; error?: string }> {
+  const start = Date.now();
+  try {
+    const result = await fn();
+    const ms = Date.now() - start;
+    console.log(`[pipeline] ✓ ${name} (${ms}ms)`);
+    return { name, ms, ok: true, result };
+  } catch (e) {
+    const ms = Date.now() - start;
+    const error = e instanceof Error ? e.message : String(e);
+    console.warn(`[pipeline] ✗ ${name} (${ms}ms): ${error}`);
+    return { name, ms, ok: false, result: null, error };
+  }
+}
+
+const LOVABLE_AI_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
+
+async function callAi(apiKey: string, body: any): Promise<any> {
+  const r = await fetch(LOVABLE_AI_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) {
+    const txt = await r.text().catch(() => "");
+    throw new Error(`AI ${r.status}: ${txt.slice(0, 300)}`);
+  }
+  return r.json();
+}
+
+/** Stage 2 — Triage & Interpretation. Returns structured info about the submission. */
+const TRIAGE_TOOL = {
+  type: "function",
+  function: {
+    name: "submit_triage",
+    description: "Submit triage and interpretation results.",
+    parameters: {
+      type: "object",
+      properties: {
+        student_name: { type: "string" },
+        student_id: { type: "string" },
+        detected_subject: { type: "string" },
+        detected_grade_level: { type: "string" },
+        assessment_type: { type: "string", description: "e.g. essay, math test, short answer, lab report" },
+        difficulty: { type: "string", enum: ["easy", "moderate", "hard", "unknown"] },
+        legibility: { type: "string", enum: ["clear", "mixed", "poor"] },
+        questions: {
+          type: "array",
+          description: "Per-question segmentation. Empty if not separable.",
+          items: {
+            type: "object",
+            properties: {
+              q: { type: "string", description: "Question number/label" },
+              prompt: { type: "string" },
+              student_answer: { type: "string" },
+              max_score: { type: "number" },
+            },
+            required: ["q", "student_answer"],
+          },
+        },
+        notes_for_grader: { type: "string", description: "Anything the grader should pay attention to (illegible spots, missing pages, etc.)" },
+      },
+      required: ["assessment_type", "questions"],
+    },
+  },
+};
+
+async function triageAndInterpret(apiKey: string, contentParts: any[]): Promise<any> {
+  const json = await callAi(apiKey, {
+    model: "google/gemini-2.5-flash",
+    messages: [
+      {
+        role: "system",
+        content:
+          "You are the Triage & Interpretation stage of an educational grading pipeline. " +
+          "Examine the student's submission carefully. Identify the student, detect subject/grade/assessment type, " +
+          "and segment the work into per-question items when possible. Do NOT grade — only interpret. " +
+          "Use the submit_triage tool.",
+      },
+      { role: "user", content: contentParts },
+    ],
+    tools: [TRIAGE_TOOL],
+    tool_choice: { type: "function", function: { name: "submit_triage" } },
+  });
+  return parseAiResult(json);
+}
+
+/** Stage 3 — A single grading pass with a given persona. Returns structured per-question scores. */
+const GRADING_PASS_TOOL = {
+  type: "function",
+  function: {
+    name: "submit_grading_pass",
+    description: "Submit one grading pass.",
+    parameters: {
+      type: "object",
+      properties: {
+        overall_score: { type: "number", description: "0-100" },
+        per_question_scores: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              question: { type: "string" },
+              score: { type: "number" },
+              max_score: { type: "number" },
+              reasoning: { type: "string" },
+            },
+            required: ["question", "score", "max_score"],
+          },
+        },
+        rationale: { type: "string", description: "Short justification for the overall score." },
+      },
+      required: ["overall_score", "per_question_scores", "rationale"],
+    },
+  },
+};
+
+interface GradingPassResult {
+  persona: string;
+  model: string;
+  overall_score: number;
+  per_question_scores: Array<{ question: string; score: number; max_score: number; reasoning?: string }>;
+  rationale: string;
+}
+
+async function gradingPass(
+  apiKey: string,
+  model: string,
+  persona: string,
+  personaPrompt: string,
+  contentParts: any[],
+  triage: any,
+  rubricBlock: string,
+): Promise<GradingPassResult> {
+  const json = await callAi(apiKey, {
+    model,
+    messages: [
+      {
+        role: "system",
+        content:
+          `You are Grading Model "${persona}" in an ensemble grading pipeline. ${personaPrompt}\n\n` +
+          `Use the triage segmentation as ground truth for question structure. Score each question against the rubric (or generally accepted standards if no rubric).` +
+          rubricBlock +
+          `\n\nReturn results via the submit_grading_pass tool. Be specific and concise.`,
+      },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: `## Triage output\n${JSON.stringify(triage, null, 2)}\n\n## Original submission follows.` },
+          ...contentParts,
+        ],
+      },
+    ],
+    tools: [GRADING_PASS_TOOL],
+    tool_choice: { type: "function", function: { name: "submit_grading_pass" } },
+  });
+  const parsed = parseAiResult(json);
+  return { persona, model, ...parsed };
+}
+
+/** Stage 4 — Reviewer reconciles ensemble passes. */
+const REVIEWER_TOOL = {
+  type: "function",
+  function: {
+    name: "submit_review",
+    description: "Submit reconciled grading verdict.",
+    parameters: {
+      type: "object",
+      properties: {
+        overall_score: { type: "number" },
+        grade: { type: "string", description: "Letter grade A+ … F" },
+        per_question_scores: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              question: { type: "string" },
+              score: { type: "number" },
+              max_score: { type: "number" },
+              feedback: { type: "string" },
+              disputed: { type: "boolean" },
+            },
+            required: ["question", "score", "max_score", "feedback"],
+          },
+        },
+        agreement_pct: { type: "number", description: "0-100, how much the ensemble agreed." },
+        review_notes: { type: "string" },
+      },
+      required: ["overall_score", "grade", "per_question_scores", "agreement_pct", "review_notes"],
+    },
+  },
+};
+
+async function reviewerReconcile(
+  apiKey: string,
+  triage: any,
+  passes: GradingPassResult[],
+  rubricBlock: string,
+): Promise<any> {
+  const json = await callAi(apiKey, {
+    model: "google/gemini-2.5-pro",
+    messages: [
+      {
+        role: "system",
+        content:
+          "You are the Reviewer Model. You receive 1-3 independent grading passes from an ensemble. " +
+          "Reconcile per-question scores using the median; if max-min spread > 25% of max_score, mark that question as disputed=true and explain in feedback. " +
+          "Compute the final overall_score (weighted by max_score). Assign a letter grade: 90+=A, 80-89=B, 70-79=C, 60-69=D, <60=F (use +/- when fitting). " +
+          "Compute agreement_pct as 100 - average pairwise spread%." +
+          rubricBlock +
+          "\nRespond via submit_review.",
+      },
+      {
+        role: "user",
+        content:
+          `## Triage\n${JSON.stringify(triage, null, 2)}\n\n## Ensemble passes\n${JSON.stringify(passes, null, 2)}`,
+      },
+    ],
+    tools: [REVIEWER_TOOL],
+    tool_choice: { type: "function", function: { name: "submit_review" } },
+  });
+  return parseAiResult(json);
+}
+
+/** Stage 5 — Feedback model writes the human-facing prose. */
+const FEEDBACK_TOOL = {
+  type: "function",
+  function: {
+    name: "submit_feedback",
+    description: "Submit student-facing feedback.",
+    parameters: {
+      type: "object",
+      properties: {
+        summary: { type: "string" },
+        strengths: { type: "array", items: { type: "string" } },
+        weaknesses: { type: "array", items: { type: "string" } },
+        detailed_feedback: { type: "string" },
+        suggestions: { type: "array", items: { type: "string" } },
+        study_recommendations: { type: "array", items: { type: "string" } },
+      },
+      required: ["summary", "strengths", "weaknesses", "detailed_feedback", "suggestions", "study_recommendations"],
+    },
+  },
+};
+
+async function generateFeedback(
+  apiKey: string,
+  triage: any,
+  review: any,
+  feedbackLanguage: string,
+): Promise<any> {
+  const json = await callAi(apiKey, {
+    model: "google/gemini-2.5-flash",
+    messages: [
+      {
+        role: "system",
+        content:
+          `You are the Feedback Model. Write warm, specific, actionable feedback for a student based on the reviewer's verdict. ` +
+          `Reference specific questions by name where helpful. If any questions are disputed, acknowledge the difficulty. ` +
+          `Write ALL feedback in **${feedbackLanguage}**. Use the submit_feedback tool.`,
+      },
+      {
+        role: "user",
+        content:
+          `## Triage\n${JSON.stringify(triage, null, 2)}\n\n## Reviewer verdict\n${JSON.stringify(review, null, 2)}`,
+      },
+    ],
+    tools: [FEEDBACK_TOOL],
+    tool_choice: { type: "function", function: { name: "submit_feedback" } },
+  });
+  return parseAiResult(json);
+}
+
 /**
  * Run NVIDIA Nemotron OCR v1 on a single image data URI.
  * Returns extracted text + average confidence, or null on any failure.
