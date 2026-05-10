@@ -13,6 +13,7 @@ import ReportsTab from "@/components/dashboard/ReportsTab";
 import DateRangeFilter, { type DateRange } from "@/components/dashboard/DateRangeFilter";
 import TodaysActionItems from "@/components/dashboard/TodaysActionItems";
 import AiClassAnalyst from "@/components/dashboard/AiClassAnalyst";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import type { GradingRow } from "@/components/dashboard/types";
 import { useMemo } from "react";
 import EmptyState from "@/components/EmptyState";
@@ -172,11 +173,24 @@ const Dashboard = () => {
           </TabsContent>
         </Tabs>
 
-        {/* AI Class Analyst — bottom */}
-        <div className="mt-6">
-          <AiClassAnalyst results={filteredResults} />
-        </div>
       </div>
+
+      {/* Floating AI Class Analyst */}
+      <Sheet>
+        <SheetTrigger asChild>
+          <button
+            aria-label="Open AI Class Analyst"
+            className="fixed bottom-6 right-6 z-40 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 hover:scale-105 active:scale-95 transition-transform flex items-center justify-center"
+          >
+            <Sparkles size={22} />
+          </button>
+        </SheetTrigger>
+        <SheetContent side="right" className="w-full sm:max-w-md p-0 overflow-y-auto">
+          <div className="p-4">
+            <AiClassAnalyst results={filteredResults} />
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 };
