@@ -74,10 +74,14 @@ const Index = () => {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.25 }}
-           className="text-[2.25rem] xs:text-4xl sm:text-6xl md:text-7xl font-extrabold text-foreground leading-[1.08] mb-5 sm:mb-6 drop-shadow-lg whitespace-pre-line"
-         >
-           Grading Assistant.{"\n"}
-           <span className="text-secondary">Teach more.</span>
+            className="text-[2.25rem] xs:text-4xl sm:text-6xl md:text-7xl font-extrabold text-foreground leading-[1.08] mb-5 sm:mb-6 drop-shadow-lg break-words"
+          >
+            Grading Assistant for{" "}
+            <br className="hidden sm:block" />
+            <RotatingWords
+              words={["math.", "lab reports.", "writing.", "CATs.", "worksheets.", "sciences."]}
+              className="text-secondary"
+            />
           </motion.h1>
 
           {/* Subheadline */}
@@ -87,7 +91,7 @@ const Index = () => {
             transition={{ duration: 0.6, delay: 0.5 }}
             className="text-base sm:text-lg md:text-xl text-secondary max-w-xl mb-8 sm:mb-10 leading-relaxed drop-shadow-md px-1"
           >
-            Rydpen turns stacks of assignments into instant, detailed feedback — so you can spend less time marking and more time inspiring.
+            Your students deserve feedback that actually helps them improve — not a grade scribbled three weeks later. Rydpen grades typed assignments and lab reports instantly, so you can spend your time where it matters: teaching.
           </motion.p>
 
           {/* CTAs */}
