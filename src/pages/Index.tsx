@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { Camera, Zap, Target, BarChart3, Globe, School, Upload, Brain, MessageSquare, ArrowRight, CheckCircle2, Clock, FileText, Scale, LineChart } from "lucide-react";
-import heroClouds from "@/assets/hero-clouds.png";
+import heroClouds from "@/assets/hero-clouds.jpg";
 import AnimatedCounter from "@/components/AnimatedCounter";
 import ScrollReveal from "@/components/ScrollReveal";
 import HeroDemo from "@/components/HeroDemo";
@@ -53,6 +53,8 @@ const Index = () => {
           className="absolute inset-0 w-full h-full object-cover"
           width={1920}
           height={1080}
+          fetchPriority="high"
+          decoding="async"
           style={{ y: bgY }}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B141E]/30 via-[#0B141E]/50 to-[#0B141E]" />
