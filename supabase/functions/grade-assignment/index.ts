@@ -1101,40 +1101,97 @@ serve(async (req) => {
       }
     }
 
-    const messages: any[] = [
-      { role: "system", content: systemContent },
-      { role: "user", content: contentParts },
-    ];
+    // ─── 7-STAGE PIPELINE (matches reference algorithm) ───
+    // [1] Extraction already done above (Nemotron OCR + decoders).
+    const pipelineMeta: any = { stages: [], models: {} };
 
-    const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-pro",
-        messages,
-        tools: [GRADING_TOOL],
-        tool_choice: { type: "function", function: { name: "submit_grading_result" } },
-      }),
-    });
-
-    if (!aiResponse.ok) {
-      const status = aiResponse.status;
-      const errText = await aiResponse.text();
-      console.error("AI gateway error:", status, errText);
-      await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
-      if (status === 429) return new Response(JSON.stringify({ error: "Rate limited. Please try again in a moment." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      if (status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted. Please add funds." }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      throw new Error(`AI error: ${status}`);
+    // Build rubric block once for all stages that need it.
+    let rubricBlock = "";
+    if (rubricCriteria && rubricCriteria.length > 0) {
+      const rubricText = rubricCriteria.map((c: any, i: number) => {
+        const levelsText = c.levels?.map((l: any) => `  - ${l.label} (${l.score} pts): ${l.description || 'No description'}`).join('\n') || '';
+        return `${i + 1}. ${c.name} (Weight: ${c.weight}%)\n   ${c.description || ''}\n   Levels:\n${levelsText}`;
+      }).join('\n\n');
+      rubricBlock = `\n\n## RUBRIC: "${rubricName || 'Custom Rubric'}"\n${rubricText}`;
     }
 
-    const aiData = await aiResponse.json();
-    const result = parseAiResult(aiData);
+    // [2] Triage & Interpretation
+    const triageStage = await runStage("triage", () => triageAndInterpret(LOVABLE_API_KEY, contentParts));
+    pipelineMeta.stages.push({ name: triageStage.name, ms: triageStage.ms, ok: triageStage.ok, error: triageStage.error });
+    if (!triageStage.ok || !triageStage.result) {
+      await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
+      throw new Error(`Triage stage failed: ${triageStage.error}`);
+    }
+    const triage = triageStage.result;
+    pipelineMeta.models.triage = "google/gemini-2.5-flash";
 
-    // Attach OCR metadata for auditability
+    // [3] Grading ensemble — 3 parallel passes with distinct personas
+    const personas = [
+      { name: "A-strict", model: "google/gemini-2.5-pro", prompt: "You are a strict, exacting examiner. Penalise vague or incomplete answers. Reward precision." },
+      { name: "B-balanced", model: "google/gemini-2.5-flash", prompt: "You are a balanced grader. Award credit for partial understanding while still requiring correctness for full marks." },
+      { name: "C-rubric-bound", model: "openai/gpt-5-mini", prompt: "You are a rubric-bound neutral grader. Score strictly against the rubric criteria; do not improvise." },
+    ];
+    const ensembleStage = await runStage("ensemble", async () => {
+      const settled = await Promise.allSettled(
+        personas.map((p) => gradingPass(LOVABLE_API_KEY, p.model, p.name, p.prompt, contentParts, triage, rubricBlock)),
+      );
+      const ok = settled.filter((s) => s.status === "fulfilled").map((s: any) => s.value as GradingPassResult);
+      const failed = settled.map((s, i) => s.status === "rejected" ? { persona: personas[i].name, error: String((s as any).reason) } : null).filter(Boolean);
+      if (failed.length) console.warn("[pipeline] ensemble partial failures:", failed);
+      if (ok.length === 0) throw new Error("All grading models failed");
+      return { passes: ok, failed };
+    });
+    pipelineMeta.stages.push({ name: ensembleStage.name, ms: ensembleStage.ms, ok: ensembleStage.ok, error: ensembleStage.error });
+    if (!ensembleStage.ok || !ensembleStage.result) {
+      await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
+      throw new Error(`Grading ensemble failed: ${ensembleStage.error}`);
+    }
+    const passes = ensembleStage.result.passes;
+    pipelineMeta.models.grading = personas.map((p) => p.model);
+    pipelineMeta.ensemble_passes = passes.length;
+    pipelineMeta.ensemble_failed = ensembleStage.result.failed;
+
+    // [4] Reviewer reconciliation
+    const reviewStage = await runStage("reviewer", () => reviewerReconcile(LOVABLE_API_KEY, triage, passes, rubricBlock));
+    pipelineMeta.stages.push({ name: reviewStage.name, ms: reviewStage.ms, ok: reviewStage.ok, error: reviewStage.error });
+    if (!reviewStage.ok || !reviewStage.result) {
+      await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
+      throw new Error(`Reviewer stage failed: ${reviewStage.error}`);
+    }
+    const review = reviewStage.result;
+    pipelineMeta.models.reviewer = "google/gemini-2.5-pro";
+    pipelineMeta.agreement_pct = review.agreement_pct;
+
+    // [5] Feedback generation
+    const feedbackLanguage = (await supabase.from("profiles").select("feedback_language").eq("user_id", user.id).single()).data?.feedback_language || "English";
+    const feedbackStage = await runStage("feedback", () => generateFeedback(LOVABLE_API_KEY, triage, review, feedbackLanguage));
+    pipelineMeta.stages.push({ name: feedbackStage.name, ms: feedbackStage.ms, ok: feedbackStage.ok, error: feedbackStage.error });
+    if (!feedbackStage.ok || !feedbackStage.result) {
+      await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
+      throw new Error(`Feedback stage failed: ${feedbackStage.error}`);
+    }
+    const feedback = feedbackStage.result;
+    pipelineMeta.models.feedback = "google/gemini-2.5-flash";
+
+    // [6] Assemble final result
+    const result = {
+      student_name: triage.student_name || null,
+      student_id: triage.student_id || null,
+      overall_score: review.overall_score,
+      grade: review.grade,
+      summary: feedback.summary,
+      strengths: feedback.strengths,
+      weaknesses: feedback.weaknesses,
+      detailed_feedback: feedback.detailed_feedback,
+      suggestions: feedback.suggestions,
+      study_recommendations: feedback.study_recommendations,
+      per_question_scores: review.per_question_scores,
+    };
+
+    // Attach OCR + pipeline metadata for auditability
     const ocrBlockMeta = buildOcrBlock(ocrResultsForMeta);
-    const rawResponseWithMeta = ocrBlockMeta
-      ? { ...aiData, ocr_meta: ocrBlockMeta.meta }
-      : aiData;
+    if (ocrBlockMeta) pipelineMeta.ocr = ocrBlockMeta.meta;
+    const rawResponseWithMeta = { pipeline_meta: pipelineMeta, triage, review, feedback };
 
     const { data: gradingResult, error: insertError } = await supabase
       .from("grading_results")
