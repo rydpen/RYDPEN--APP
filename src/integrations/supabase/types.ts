@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       assignments: {
         Row: {
+          class_id: string | null
           created_at: string
           grade_level: string | null
           id: string
@@ -30,6 +31,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          class_id?: string | null
           created_at?: string
           grade_level?: string | null
           id?: string
@@ -44,6 +46,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          class_id?: string | null
           created_at?: string
           grade_level?: string | null
           id?: string
@@ -54,6 +57,53 @@ export type Database = {
           subject?: string | null
           text_content?: string | null
           title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          archived_at: string | null
+          color: string | null
+          created_at: string
+          description: string | null
+          grade_level: string | null
+          id: string
+          name: string
+          subject: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          grade_level?: string | null
+          id?: string
+          name: string
+          subject?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          grade_level?: string | null
+          id?: string
+          name?: string
+          subject?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -278,6 +328,8 @@ export type Database = {
           id: string
           institution: string | null
           onboarding_completed_at: string | null
+          pro_upsell_choice: string | null
+          pro_upsell_seen_at: string | null
           role: string | null
           school_name: string | null
           subjects: string[]
@@ -293,6 +345,8 @@ export type Database = {
           id?: string
           institution?: string | null
           onboarding_completed_at?: string | null
+          pro_upsell_choice?: string | null
+          pro_upsell_seen_at?: string | null
           role?: string | null
           school_name?: string | null
           subjects?: string[]
@@ -308,6 +362,8 @@ export type Database = {
           id?: string
           institution?: string | null
           onboarding_completed_at?: string | null
+          pro_upsell_choice?: string | null
+          pro_upsell_seen_at?: string | null
           role?: string | null
           school_name?: string | null
           subjects?: string[]
@@ -315,6 +371,53 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      quick_assessments: {
+        Row: {
+          ai_summary: Json | null
+          class_id: string | null
+          created_at: string
+          id: string
+          max_score: number
+          pass_mark: number
+          subject: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ai_summary?: Json | null
+          class_id?: string | null
+          created_at?: string
+          id?: string
+          max_score?: number
+          pass_mark?: number
+          subject?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ai_summary?: Json | null
+          class_id?: string | null
+          created_at?: string
+          id?: string
+          max_score?: number
+          pass_mark?: number
+          subject?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quick_assessments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       rubrics: {
         Row: {
