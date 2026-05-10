@@ -182,3 +182,31 @@ const Dashboard = () => {
 };
 
 export default Dashboard;
+
+function StarterCard({
+  to,
+  icon: Icon,
+  title,
+  body,
+}: {
+  to: string;
+  icon: React.ComponentType<any>;
+  title: string;
+  body: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className="group rounded-2xl border border-border bg-card p-5 hover:border-foreground/30 hover:shadow-sm transition-all text-left flex flex-col"
+    >
+      <div className="w-10 h-10 rounded-xl bg-muted/60 flex items-center justify-center mb-4 group-hover:bg-primary/10 transition-colors">
+        <Icon className="w-4.5 h-4.5 text-foreground" size={18} />
+      </div>
+      <h3 className="text-sm font-semibold text-foreground mb-1">{title}</h3>
+      <p className="text-xs text-muted-foreground leading-relaxed mb-3">{body}</p>
+      <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground mt-auto">
+        Get started <ArrowRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
+      </span>
+    </Link>
+  );
+}
