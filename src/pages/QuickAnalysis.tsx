@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect } from "react";
-import { Plus, Trash2, Sparkles, Loader2, Save, Zap, ClipboardPaste } from "lucide-react";
+import { Plus, Trash2, Sparkles, Loader2, Save, Zap, ClipboardPaste, FileSpreadsheet, Download, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
@@ -7,6 +7,16 @@ import { useActiveClass } from "@/contexts/ActiveClassContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from "react-markdown";
+import * as XLSX from "xlsx";
+import { useNavigate } from "react-router-dom";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from "@/components/ui/dialog";
 
 type Row = { id: string; name: string; score: string; comment: string };
 
@@ -21,6 +31,7 @@ const QuickAnalysis = () => {
   const { user } = useAuth();
   const { classes, activeClassId, setActiveClassId } = useActiveClass();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
@@ -34,6 +45,22 @@ const QuickAnalysis = () => {
   const [aiText, setAiText] = useState("");
   const [stats, setStats] = useState<any>(null);
   const [saved, setSaved] = useState(false);
+  const [savedAssessmentId, setSavedAssessmentId] = useState<string | null>(null);
+
+  // Import dialog state
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importDialog, setImportDialog] = useState<null | {
+    fileName: string;
+    sheets: string[];
+    selectedSheet: string;
+    workbook: XLSX.WorkBook;
+    headers: string[];
+    rowsPreview: any[][];
+    nameCol: number;
+    scoreCol: number;
+    commentCol: number;
+    append: boolean;
+  }>(null);
 
   const nameRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -82,6 +109,200 @@ const QuickAnalysis = () => {
         if (nextRow) nameRefs.current[nextRow.id]?.focus();
       }, 0);
     }
+  };
+
+  // ─── Excel/CSV import ────────────────────────────────────────────
+  const guessCol = (headers: string[], keys: string[]) => {
+    const lower = headers.map((h) => (h || "").toString().trim().toLowerCase());
+    for (const k of keys) {
+      const i = lower.findIndex((h) => h === k || h.includes(k));
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+
+  const loadSheet = (workbook: XLSX.WorkBook, sheetName: string) => {
+    const ws = workbook.Sheets[sheetName];
+    const aoa = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, blankrows: false, defval: "" });
+    const headers = (aoa[0] || []).map((h: any) => (h ?? "").toString());
+    const rowsPreview = aoa.slice(1, 6);
+    const nameCol = guessCol(headers, ["name", "student", "learner", "pupil"]);
+    const scoreCol = guessCol(headers, ["score", "marks", "mark", "result", "%"]);
+    const commentCol = guessCol(headers, ["comment", "remark", "feedback", "note"]);
+    return {
+      headers,
+      rowsPreview,
+      nameCol: nameCol >= 0 ? nameCol : 0,
+      scoreCol: scoreCol >= 0 ? scoreCol : Math.min(1, headers.length - 1),
+      commentCol,
+    };
+  };
+
+  const onPickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: "File too large", description: "Max 10 MB", variant: "destructive" });
+      return;
+    }
+    try {
+      const buf = await file.arrayBuffer();
+      const workbook = XLSX.read(buf, { type: "array" });
+      const sheets = workbook.SheetNames;
+      if (sheets.length === 0) throw new Error("No sheets found");
+      const first = sheets[0];
+      const meta = loadSheet(workbook, first);
+      setImportDialog({
+        fileName: file.name,
+        sheets,
+        selectedSheet: first,
+        workbook,
+        ...meta,
+        append: false,
+      });
+    } catch (err: any) {
+      toast({ title: "Could not read file", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const changeImportSheet = (sheetName: string) => {
+    if (!importDialog) return;
+    const meta = loadSheet(importDialog.workbook, sheetName);
+    setImportDialog({ ...importDialog, selectedSheet: sheetName, ...meta });
+  };
+
+  const confirmImport = () => {
+    if (!importDialog) return;
+    const ws = importDialog.workbook.Sheets[importDialog.selectedSheet];
+    const aoa = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, blankrows: false, defval: "" });
+    const dataRows = aoa.slice(1);
+    const { nameCol, scoreCol, commentCol } = importDialog;
+    const cap = 300;
+    let imported: Row[] = dataRows
+      .map((r) => {
+        const name = (r[nameCol] ?? "").toString().trim().slice(0, 80);
+        const score = (r[scoreCol] ?? "").toString().trim();
+        const comment = commentCol >= 0 ? (r[commentCol] ?? "").toString().trim().slice(0, 200) : "";
+        if (!name && !score) return null;
+        return { id: crypto.randomUUID(), name, score, comment };
+      })
+      .filter(Boolean) as Row[];
+    const overflow = imported.length > cap;
+    if (overflow) imported = imported.slice(0, cap);
+    setRows((prev) => (importDialog.append ? [...prev.filter((r) => r.name || r.score), ...imported] : imported.length ? imported : prev));
+    setImportDialog(null);
+    toast({
+      title: `Imported ${imported.length} rows`,
+      description: overflow ? `Capped at ${cap}` : `From ${importDialog.fileName}`,
+    });
+  };
+
+  // ─── Export to Excel ─────────────────────────────────────────────
+  const exportToExcel = () => {
+    if (!stats) return;
+    const wb = XLSX.utils.book_new();
+
+    const scoresSheet = [
+      ["Name", "Raw", "Out of", "%", "Status", "Comment"],
+      ...validRows.map((r) => {
+        const pct = Math.round((Number(r.score) / maxScore) * 100);
+        return [
+          r.name,
+          Number(r.score),
+          maxScore,
+          pct,
+          pct >= passMark ? "Pass" : "At risk",
+          r.comment || "",
+        ];
+      }),
+    ];
+    const ws1 = XLSX.utils.aoa_to_sheet(scoresSheet);
+    ws1["!cols"] = [{ wch: 24 }, { wch: 8 }, { wch: 8 }, { wch: 6 }, { wch: 10 }, { wch: 40 }];
+    XLSX.utils.book_append_sheet(wb, ws1, "Scores");
+
+    const summarySheet: any[][] = [
+      ["Assessment", title],
+      ["Subject", subject || ""],
+      ["Students", stats.total],
+      ["Class average %", stats.avg],
+      ["Pass rate %", stats.passRate],
+      ["Pass mark %", passMark],
+      ["Max score", maxScore],
+      [],
+      ["Top performers"],
+      ...stats.top.map((s: any) => [s.name, s.pct]),
+      [],
+      ["Needs attention"],
+      ...stats.bottom.map((s: any) => [s.name, s.pct]),
+      [],
+      ["Score distribution"],
+      ["Bucket", "Count"],
+      ...stats.distribution.map((b: any) => [b.label, b.count]),
+    ];
+    const ws2 = XLSX.utils.aoa_to_sheet(summarySheet);
+    ws2["!cols"] = [{ wch: 28 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, ws2, "Summary");
+
+    const insightsSheet = [["Rydpen AI insights"], ...((aiText || "").split("\n").map((l) => [l]))];
+    const ws3 = XLSX.utils.aoa_to_sheet(insightsSheet);
+    ws3["!cols"] = [{ wch: 100 }];
+    XLSX.utils.book_append_sheet(wb, ws3, "AI insights");
+
+    const safe = (title || "rydpen-analysis").replace(/[^\w\-]+/g, "_").slice(0, 60);
+    XLSX.writeFile(wb, `${safe}-rydpen-analysis.xlsx`);
+    toast({ title: "Excel file downloaded" });
+  };
+
+  // ─── Discuss in Rydpen AI ────────────────────────────────────────
+  const discussInAi = async () => {
+    if (!stats) return;
+    let assessmentId = savedAssessmentId;
+    if (!assessmentId && user) {
+      // Persist a lightweight quick_assessment so AI can reference it
+      try {
+        const { data } = await supabase
+          .from("quick_assessments")
+          .insert({
+            user_id: user.id,
+            class_id: classId,
+            title: title.trim() || "Quick assessment",
+            subject: subject.trim() || null,
+            max_score: maxScore,
+            pass_mark: passMark,
+            ai_summary: { text: aiText, stats, scores: validRows },
+          })
+          .select()
+          .single();
+        if (data?.id) {
+          assessmentId = data.id;
+          setSavedAssessmentId(data.id);
+        }
+      } catch (e) {
+        console.warn("Could not persist quick assessment:", e);
+      }
+    }
+
+    const className = classes.find((c) => c.id === classId)?.name;
+    const summaryLines = [
+      `I just ran a Quick Analysis I'd like to discuss with you.`,
+      ``,
+      `**Assessment:** ${title || "Untitled"}${subject ? ` (${subject})` : ""}`,
+      className ? `**Class:** ${className}` : "",
+      `**Students:** ${stats.total} · **Class avg:** ${stats.avg}% · **Pass rate:** ${stats.passRate}% · **At risk:** ${stats.atRisk.length}`,
+      ``,
+      `**Scores:**`,
+      ...validRows.map((r) => `- ${r.name}: ${r.score}/${maxScore} (${Math.round((Number(r.score) / maxScore) * 100)}%)${r.comment ? ` — ${r.comment}` : ""}`),
+      ``,
+      `Help me dig deeper — suggest groupings, intervention plans, or draft parent messages for at-risk students.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    try {
+      sessionStorage.setItem("rydpen_seed_prompt", summaryLines);
+    } catch {}
+    navigate("/grade");
   };
 
   const analyze = async () => {
