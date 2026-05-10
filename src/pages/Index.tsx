@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { Camera, Zap, Target, BarChart3, Globe, School, Upload, Brain, MessageSquare, ArrowRight, CheckCircle2, Clock, FileText, Scale, LineChart } from "lucide-react";
 import heroClouds from "@/assets/hero-clouds.png";
