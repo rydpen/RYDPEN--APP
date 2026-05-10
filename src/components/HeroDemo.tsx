@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Send, Loader2, Sparkles, Image as ImageIcon, FileText, BookOpen, X, Lock } from "lucide-react";
+import { Send, Loader2, Sparkles, Image as ImageIcon, FileText, BookOpen, X, Lock, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
+import type { Subject } from "@/components/SubjectSelector";
 
 const TRY_LIMIT = 2;
 const STORAGE_KEY = "rydpen_demo_tries_v1";
@@ -17,7 +18,11 @@ const fileToDataUri = (file: File) =>
     reader.readAsDataURL(file);
   });
 
-const HeroDemo = () => {
+interface HeroDemoProps {
+  subject?: Subject | null;
+}
+
+const HeroDemo = ({ subject }: HeroDemoProps) => {
   const [tab, setTab] = useState<Tab>("text");
   const [rubric, setRubric] = useState("Grade out of 10. Check for clarity, grammar, and argument strength.");
   const [answer, setAnswer] = useState("The water cycle is when water goes up and comes down as rain. It keeps happening over and over.");
@@ -31,6 +36,22 @@ const HeroDemo = () => {
   const [error, setError] = useState<string | null>(null);
   const [triesUsed, setTriesUsed] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // When the user picks a subject from the homepage selector, seed the demo with relevant rubric + sample.
+  useEffect(() => {
+    if (!subject) return;
+    setRubric(subject.rubric);
+    setAnswer(subject.sample);
+    // Worksheets and lab reports are commonly uploaded as a page → default to image upload.
+    if (subject.id === "worksheets" || subject.id === "lab") {
+      setTab("image");
+    } else {
+      setTab("text");
+    }
+    setError(null);
+    setResult(null);
+    setLesson(null);
+  }, [subject?.id]);
 
   useEffect(() => {
     try {
@@ -158,7 +179,7 @@ const HeroDemo = () => {
         <div className="flex items-center gap-2">
           <Sparkles size={16} className="text-primary" />
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Try Rydpen AI live — no signup
+            {subject ? `Try Rydpen on a ${subject.label.toLowerCase()} sample` : "Try Rydpen AI live — no signup"}
           </span>
         </div>
         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${limitReached ? "bg-red-500/15 text-red-400" : "bg-emerald-500/15 text-emerald-400"}`}>
