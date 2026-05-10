@@ -588,7 +588,7 @@ const GradeContent = () => {
         </div>
 
         {/* Input bar */}
-        <div className="border-t border-border bg-background px-2 sm:px-4 py-2 sm:py-3 flex-shrink-0">
+        <div className="bg-background px-2 sm:px-4 py-2 sm:py-3 flex-shrink-0">
           <div className="max-w-2xl mx-auto">
             {/* Rubric selector */}
             <div className="flex items-center gap-2 mb-2">
