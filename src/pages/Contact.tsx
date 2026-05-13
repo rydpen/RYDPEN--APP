@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import ScrollReveal from "@/components/ScrollReveal";
 import BookDemoDialog from "@/components/BookDemoDialog";
 import { useToast } from "@/hooks/use-toast";
+import SEO from "@/components/SEO";
 
 const WHATSAPP_NUMBER = "254792729748";
 const WHATSAPP_LINK = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
@@ -35,6 +36,24 @@ const Contact = () => {
 
   return (
     <div className="min-h-screen pt-28 sm:pt-32 pb-16 sm:pb-24">
+      <SEO
+        title="Contact Rydpen — Talk to the Team or Book a Demo"
+        description="Reach the Rydpen team via email, WhatsApp, or our contact form. Book a personalised demo to see AI grading in action."
+        path="/contact"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "LocalBusiness",
+          name: "Rydpen",
+          url: "https://www.rydpen.app/contact",
+          image: "https://www.rydpen.app/favicon.png",
+          telephone: "+254792729748",
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: "Nairobi",
+            addressCountry: "KE",
+          },
+        }}
+      />
       <div className="container mx-auto px-4 sm:px-6">
         {/* Hero */}
         <ScrollReveal>

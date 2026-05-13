@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import ScrollReveal from "@/components/ScrollReveal";
 import { z } from "zod";
+import SEO from "@/components/SEO";
 
 const Auth = () => {
   const { user, loading } = useAuth();
@@ -90,6 +91,11 @@ const Auth = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 sm:px-6 pt-24 pb-16">
+      <SEO
+        title="Sign in to Rydpen — AI Grading for Teachers"
+        description="Access your Rydpen account to grade assignments, view analytics, and manage your classes."
+        path="/auth"
+      />
       <ScrollReveal>
         <div className="w-full max-w-md">
           <div className="text-center mb-8">

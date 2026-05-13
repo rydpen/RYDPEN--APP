@@ -14,6 +14,7 @@ import logoKemis from "@/assets/logo-kemis.jpg";
 import logoGoogleClassroom from "@/assets/logo-google-classroom.jpg";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
+import SEO from "@/components/SEO";
 const features = [
   { icon: Camera, title: "Computer Vision Grading", desc: "Snap, upload, get results. Our AI reads handwriting and printed text with precision." },
   { icon: Zap, title: "Instant Detailed Feedback", desc: "Actionable insights in seconds, not weeks. Students learn while the material is fresh." },
@@ -43,8 +44,33 @@ const Index = () => {
   });
   const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
 
+  const faqItems = [
+    { q: "How does Rydpen grade handwritten work?", a: "Our computer vision engine reads both printed text and handwriting with high accuracy. Simply scan or photograph the assignment, upload it, and our AI extracts the content, evaluates it against your rubric, and generates a grade with detailed feedback." },
+    { q: "What subjects and assignment types are supported?", a: "Rydpen handles math problems, lab reports, essays, worksheets, CATs/tests, and science assignments. You can define custom rubrics for any subject or format your institution uses." },
+    { q: "How fast is the turnaround time?", a: "Most assignments are graded within seconds. Large batches of 50+ submissions typically finish in under 5 minutes. You'll receive a notification as soon as grading is complete." },
+    { q: "Is student data private and secure?", a: "Absolutely. All data is encrypted in transit and at rest. We never use student work to train our models. We are fully compliant with GDPR and Kenya's Data Protection Act, and you can delete your data at any time from your settings." },
+    { q: "Can I review and override AI grades?", a: "Yes — you remain in full control. Every grade comes with a breakdown you can review. You can edit scores, adjust feedback, and re-run grading with updated instructions whenever needed." },
+    { q: "Which curricula does Rydpen support?", a: "We are built for CBC, WAEC, Cambridge, IB, and national curricula across Africa and beyond. Custom rubrics let you adapt grading to any standard your school follows." },
+  ];
+
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqItems.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
+
   return (
     <div className="min-h-screen">
+      <SEO
+        title="Rydpen — AI Grading & Instant Feedback for Teachers"
+        description="Rydpen uses AI and computer vision to grade typed assignments and lab reports instantly — saving teachers hours every week."
+        path="/"
+        jsonLd={faqJsonLd}
+      />
       {/* Hero */}
       <section ref={heroRef} className="relative min-h-screen flex items-center overflow-hidden">
         <motion.img
