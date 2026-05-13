@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import ScrollReveal from "@/components/ScrollReveal";
 import { z } from "zod";
+import SEO from "@/components/SEO";
 
 const Auth = () => {
   const { user, loading } = useAuth();

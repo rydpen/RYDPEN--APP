@@ -224,6 +224,11 @@ const PlanCard = ({ plan, showCredits = false }: { plan: Plan; showCredits?: boo
 const Pricing = () => {
   return (
     <div className="min-h-screen pt-28 sm:pt-32 pb-16 sm:pb-24">
+      <SEO
+        title="Pricing — Rydpen AI Grading Plans for Teachers & Schools"
+        description="Transparent KES pricing for Rydpen. Plans for individual teachers, schools, and institutions — start free, scale as you grow."
+        path="/pricing"
+      />
       <div className="container mx-auto px-4 sm:px-6">
         <ScrollReveal>
           <div className="text-center mb-10 sm:mb-16">
