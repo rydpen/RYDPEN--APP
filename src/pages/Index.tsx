@@ -110,7 +110,7 @@ const Index = () => {
             <br className="hidden sm:block" />
             <RotatingWords
               words={SUBJECTS.map((s) => s.word)}
-              className="text-secondary"
+              className="text-sky-400"
             />
           </motion.h1>
 
