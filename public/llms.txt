@@ -1,0 +1,14 @@
+# Rydpen
+
+> Rydpen is an AI grading and feedback platform for teachers. It uses computer vision to grade typed and handwritten assignments, lab reports, and tests in seconds — then delivers detailed, personalised feedback to students. Built for CBC, WAEC, Cambridge, IB, and other curricula.
+
+## Pages
+
+- [Home](/): Product overview, features, how it works, FAQ, and demo.
+- [Pricing](/pricing): Plans for teachers, schools, and institutions in KES.
+- [Contact](/contact): Talk to the team, book a demo, or send a message.
+- [Sign in](/auth): Account access via email/password or magic link.
+
+## Optional
+
+- [Unsubscribe](/unsubscribe): Email notification preferences.
