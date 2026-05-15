@@ -59,17 +59,32 @@ export default function StudentDetail() {
   useEffect(() => {
     if (!user || !decodedName) return;
     const load = async () => {
-      const { data } = await supabase
-        .from("grading_results")
-        .select("id, overall_score, grade, created_at, summary, strengths, weaknesses, assignments(title, subject, student_name, grade_level)")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: true });
+      try {
+        const timeout = setTimeout(() => {
+          console.warn("StudentDetail data load timeout");
+          setResults([]);
+          setLoading(false);
+        }, 10000);
 
-      const filtered = (data as AssignmentRow[] | null)?.filter(
-        (r) => (r.assignments?.student_name || "Unknown") === decodedName
-      ) || [];
-      setResults(filtered);
-      setLoading(false);
+        const { data, error } = await supabase
+          .from("grading_results")
+          .select("id, overall_score, grade, created_at, summary, strengths, weaknesses, assignments(title, subject, student_name, grade_level)")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: true });
+
+        clearTimeout(timeout);
+        if (error) throw error;
+
+        const filtered = (data as AssignmentRow[] | null)?.filter(
+          (r) => (r.assignments?.student_name || "Unknown") === decodedName
+        ) || [];
+        setResults(filtered);
+      } catch (err) {
+        console.error("Failed to load student detail:", err);
+        setResults([]);
+      } finally {
+        setLoading(false);
+      }
     };
     load();
   }, [user, decodedName]);

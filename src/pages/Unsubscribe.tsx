@@ -32,7 +32,8 @@ const Unsubscribe = () => {
         } else {
           setStatus("invalid");
         }
-      } catch {
+      } catch (e) {
+        console.error("Unsubscribe error:", e);
         setStatus("invalid");
       }
     };

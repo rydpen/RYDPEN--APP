@@ -35,17 +35,37 @@ const GradingHistory = ({ refreshKey }: Props) => {
 
   useEffect(() => {
     if (!user) return;
-    const fetch = async () => {
-      const { data } = await supabase
-        .from("grading_results")
-        .select("*, assignments(title, subject, student_name, grade_level)")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(20);
-      setResults((data as any) || []);
-      setLoading(false);
+    const loadHistory = async () => {
+      try {
+        const timeout = setTimeout(() => {
+          console.warn("GradingHistory fetch timeout");
+          setResults([]);
+          setLoading(false);
+        }, 10000);
+
+        const { data, error } = await supabase
+          .from("grading_results")
+          .select("*, assignments(title, subject, student_name, grade_level)")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(20);
+
+        clearTimeout(timeout);
+
+        if (error) {
+          console.error("GradingHistory fetch error:", error);
+          setResults([]);
+        } else {
+          setResults((data as any) || []);
+        }
+      } catch (err) {
+        console.error("GradingHistory load failed:", err);
+        setResults([]);
+      } finally {
+        setLoading(false);
+      }
     };
-    fetch();
+    loadHistory();
   }, [user, refreshKey]);
 
   const getScoreColor = (score: number) => {

@@ -88,10 +88,16 @@ const GradeContent = () => {
 
   const fetchUsage = async () => {
     try {
+      const timeout = setTimeout(() => {
+        console.warn("Usage check timeout");
+        setUsageInfo({ used: 0, limit: 10, remaining: 10, unlimited: false });
+      }, 5000);
       const { data } = await supabase.functions.invoke("grade-assignment", { body: { checkUsage: true } });
+      clearTimeout(timeout);
       if (data) setUsageInfo(data);
     } catch (e) {
       console.error("Failed to fetch usage:", e);
+      setUsageInfo({ used: 0, limit: 10, remaining: 10, unlimited: false });
     }
   };
 
@@ -99,12 +105,26 @@ const GradeContent = () => {
     if (user) {
       fetchUsage();
       // Load rubrics
-      supabase
-        .from("rubrics")
-        .select("id, name, subject, criteria")
-        .eq("user_id", user.id)
-        .order("updated_at", { ascending: false })
-        .then(({ data }) => setRubrics((data as any) || []));
+      const loadRubrics = async () => {
+        try {
+          const timeout = setTimeout(() => {
+            console.warn("Rubrics load timeout");
+            setRubrics([]);
+          }, 5000);
+          const { data, error } = await supabase
+            .from("rubrics")
+            .select("id, name, subject, criteria")
+            .eq("user_id", user.id)
+            .order("updated_at", { ascending: false });
+          clearTimeout(timeout);
+          if (error) throw error;
+          setRubrics((data as any) || []);
+        } catch (err) {
+          console.error("Failed to load rubrics:", err);
+          setRubrics([]);
+        }
+      };
+      loadRubrics();
     }
   }, [user]);
 
@@ -115,8 +135,19 @@ const GradeContent = () => {
   useEffect(() => {
     if (!user) return;
     const fetchName = async () => {
-      const { data } = await supabase.from("profiles").select("display_name").eq("user_id", user.id).single();
-      setDisplayName(data?.display_name || user.email?.split("@")[0] || null);
+      try {
+        const timeout = setTimeout(() => {
+          console.warn("Profile load timeout");
+          setDisplayName(user.email?.split("@")[0] || null);
+        }, 5000);
+        const { data, error } = await supabase.from("profiles").select("display_name").eq("user_id", user.id).single();
+        clearTimeout(timeout);
+        if (error) throw error;
+        setDisplayName(data?.display_name || user.email?.split("@")[0] || null);
+      } catch (err) {
+        console.error("Failed to load profile:", err);
+        setDisplayName(user.email?.split("@")[0] || null);
+      }
     };
     fetchName();
   }, [user]);
@@ -177,6 +208,16 @@ const GradeContent = () => {
     setSending(true);
 
     try {
+      // Timeout wrapper for API calls
+      const invokeWithTimeout = async (fn: Promise<any>, timeoutMs = 30000) => {
+        return Promise.race([
+          fn,
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Request timeout - please try again")), timeoutMs)
+          ),
+        ]);
+      };
+
       const hasImages = currentImages.length > 0;
       const shouldGrade = isGradingRequest(currentInput, hasImages);
 
@@ -185,9 +226,11 @@ const GradeContent = () => {
           .filter((m) => !m.loading && m.content)
           .map((m) => ({ role: m.role, content: m.content }));
 
-        const { data, error } = await supabase.functions.invoke("grade-assignment", {
-          body: { chatMessage: currentInput, history },
-        });
+        const { data, error } = (await invokeWithTimeout(
+          supabase.functions.invoke("grade-assignment", {
+            body: { chatMessage: currentInput, history },
+          })
+        )) as any;
 
         if (error) throw error;
 
@@ -224,9 +267,12 @@ const GradeContent = () => {
           gradeBody.rubricCriteria = selectedRubric.criteria;
           gradeBody.rubricName = selectedRubric.name;
         }
-        const { data, error } = await supabase.functions.invoke("grade-assignment", {
-          body: gradeBody,
-        });
+
+        const { data, error } = (await invokeWithTimeout(
+          supabase.functions.invoke("grade-assignment", {
+            body: gradeBody,
+          })
+        )) as any;
 
         if (error) throw error;
 
@@ -248,7 +294,7 @@ const GradeContent = () => {
             : m
         )
       );
-      toast({ title: "Something went wrong", description: err.message, variant: "destructive" });
+      toast({ title: "Error", description: err.message || "Something went wrong", variant: "destructive" });
     } finally {
       setSending(false);
       fetchUsage();

@@ -68,13 +68,28 @@ export default function RubricBuilder() {
   }, [user]);
 
   const loadRubrics = async () => {
-    const { data } = await supabase
-      .from("rubrics")
-      .select("*")
-      .eq("user_id", user!.id)
-      .order("updated_at", { ascending: false });
-    setRubrics((data as any) || []);
-    setLoading(false);
+    try {
+      const timeout = setTimeout(() => {
+        console.warn("Rubrics load timeout");
+        setRubrics([]);
+        setLoading(false);
+      }, 10000);
+
+      const { data, error } = await supabase
+        .from("rubrics")
+        .select("*")
+        .eq("user_id", user!.id)
+        .order("updated_at", { ascending: false });
+      
+      clearTimeout(timeout);
+      if (error) throw error;
+      setRubrics((data as any) || []);
+    } catch (err) {
+      console.error("Failed to load rubrics:", err);
+      setRubrics([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const resetEditor = () => {

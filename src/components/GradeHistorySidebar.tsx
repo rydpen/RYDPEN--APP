@@ -49,15 +49,30 @@ const GradeHistorySidebar = ({ refreshKey, onSelectResult }: Props) => {
   useEffect(() => {
     if (!user) return;
     const fetchHistory = async () => {
-      setLoading(true);
-      const { data } = await supabase
-        .from("grading_results")
-        .select("*, assignments(title, subject, student_name, grade_level)")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(30);
-      setResults((data as any) || []);
-      setLoading(false);
+      try {
+        setLoading(true);
+        const timeout = setTimeout(() => {
+          console.warn("GradeHistorySidebar fetch timeout");
+          setResults([]);
+          setLoading(false);
+        }, 10000);
+
+        const { data, error } = await supabase
+          .from("grading_results")
+          .select("*, assignments(title, subject, student_name, grade_level)")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(30);
+
+        clearTimeout(timeout);
+        if (error) throw error;
+        setResults((data as any) || []);
+      } catch (err) {
+        console.error("Failed to fetch history:", err);
+        setResults([]);
+      } finally {
+        setLoading(false);
+      }
     };
     fetchHistory();
   }, [user, refreshKey]);

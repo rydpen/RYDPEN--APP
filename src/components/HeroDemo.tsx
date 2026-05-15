@@ -37,7 +37,8 @@ const HeroDemo = () => {
       if (!res.ok) throw new Error(data.error || "Grading failed");
       setResult(data);
     } catch (e: any) {
-      setError(e.message || "Something went wrong");
+      console.error("Grade API error:", e);
+      setError(e.message || "Grading service temporarily unavailable. Please try again.");
     } finally {
       setLoading(false);
     }

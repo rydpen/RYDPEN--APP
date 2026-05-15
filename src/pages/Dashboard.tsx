@@ -26,21 +26,48 @@ const Dashboard = () => {
   useEffect(() => {
     if (!user) return;
     const load = async () => {
-      const [{ data: gradingData }, { data: profile }] = await Promise.all([
-        supabase
-          .from("grading_results")
-          .select("id, overall_score, grade, created_at, assignments(title, subject, student_name, grade_level)")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: true }),
-        supabase
-          .from("profiles")
-          .select("display_name")
-          .eq("user_id", user.id)
-          .single(),
-      ]);
-      setResults((gradingData as any) || []);
-      setDisplayName(profile?.display_name || user.email?.split("@")[0] || "there");
-      setLoading(false);
+      try {
+        // Set timeout for data fetching
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+
+        try {
+          const [{ data: gradingData, error: gradingError }, { data: profile, error: profileError }] = await Promise.all([
+            supabase
+              .from("grading_results")
+              .select("id, overall_score, grade, created_at, assignments(title, subject, student_name, grade_level)")
+              .eq("user_id", user.id)
+              .order("created_at", { ascending: true }),
+            supabase
+              .from("profiles")
+              .select("display_name")
+              .eq("user_id", user.id)
+              .single(),
+          ]);
+
+          clearTimeout(timeout);
+
+          if (gradingError) {
+            console.warn("Grading data fetch error:", gradingError);
+            setResults([]);
+          } else {
+            setResults((gradingData as any) || []);
+          }
+
+          if (profileError) {
+            console.warn("Profile fetch error:", profileError);
+            setDisplayName(user.email?.split("@")[0] || "there");
+          } else {
+            setDisplayName(profile?.display_name || user.email?.split("@")[0] || "there");
+          }
+        } catch (err) {
+          console.error("Dashboard data fetch failed:", err);
+          setResults([]);
+          setDisplayName(user.email?.split("@")[0] || "there");
+        }
+      } finally {
+        setLoading(false);
+      }
     };
     load();
   }, [user]);

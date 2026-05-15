@@ -24,12 +24,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Set a timeout to prevent infinite loading
+    const timeout = setTimeout(() => {
+      console.warn("Auth check timeout - proceeding with unauthenticated state");
+      setLoading(false);
+    }, 5000); // 5 second timeout
+
     // Check if there's a cached session first (faster)
-    const cachedSession = supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      clearTimeout(timeout);
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
     }).catch((err) => {
+      clearTimeout(timeout);
       console.error("Auth error:", err);
       setLoading(false);
     });
@@ -43,7 +51,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     );
 
-    return () => subscription.unsubscribe();
+    return () => {
+      clearTimeout(timeout);
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signOut = async () => {

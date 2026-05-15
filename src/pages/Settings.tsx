@@ -26,20 +26,34 @@ const Settings = () => {
   useEffect(() => {
     const fetchProfile = async () => {
       if (!user) return;
-      const { data } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("user_id", user.id)
-        .single();
-      if (data) {
-        setForm({
-          display_name: data.display_name || "",
-          institution: data.institution || "",
-          role: data.role || "",
-          avatar_url: data.avatar_url || "",
-        });
+      try {
+        const timeout = setTimeout(() => {
+          console.warn("Profile fetch timeout");
+          setLoading(false);
+        }, 5000);
+
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("user_id", user.id)
+          .single();
+
+        clearTimeout(timeout);
+        if (error) throw error;
+
+        if (data) {
+          setForm({
+            display_name: data.display_name || "",
+            institution: data.institution || "",
+            role: data.role || "",
+            avatar_url: data.avatar_url || "",
+          });
+        }
+      } catch (err) {
+        console.error("Failed to fetch profile:", err);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
     fetchProfile();
   }, [user]);

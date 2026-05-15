@@ -49,6 +49,16 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
 
     setSubmitting(true);
     try {
+      // Timeout wrapper
+      const invokeWithTimeout = async (fn: Promise<any>, timeoutMs = 30000) => {
+        return Promise.race([
+          fn,
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Request timeout - please try again")), timeoutMs)
+          ),
+        ]);
+      };
+
       // Upload images
       const imageUrls: string[] = [];
       for (const file of images) {
@@ -84,10 +94,12 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
 
       if (insertError) throw insertError;
 
-      // Call grading function
-      const { data, error } = await supabase.functions.invoke("grade-assignment", {
-        body: { assignmentId: assignment.id },
-      });
+      // Call grading function with timeout
+      const { data, error } = (await invokeWithTimeout(
+        supabase.functions.invoke("grade-assignment", {
+          body: { assignmentId: assignment.id },
+        })
+      )) as any;
 
       if (error) throw error;
 
