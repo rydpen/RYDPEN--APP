@@ -234,13 +234,19 @@ export type Database = {
       }
       grading_results: {
         Row: {
+          ai_likelihood: number | null
+          ai_reasons: string[] | null
           assignment_id: string
           created_at: string
           detailed_feedback: string | null
           grade: string | null
           id: string
           max_score: number | null
+          originality_checked_at: string | null
+          originality_note: string | null
           overall_score: number | null
+          plagiarism_matches: Json | null
+          plagiarism_score: number | null
           raw_response: Json | null
           strengths: string[] | null
           study_recommendations: string[] | null
@@ -250,13 +256,19 @@ export type Database = {
           weaknesses: string[] | null
         }
         Insert: {
+          ai_likelihood?: number | null
+          ai_reasons?: string[] | null
           assignment_id: string
           created_at?: string
           detailed_feedback?: string | null
           grade?: string | null
           id?: string
           max_score?: number | null
+          originality_checked_at?: string | null
+          originality_note?: string | null
           overall_score?: number | null
+          plagiarism_matches?: Json | null
+          plagiarism_score?: number | null
           raw_response?: Json | null
           strengths?: string[] | null
           study_recommendations?: string[] | null
@@ -266,13 +278,19 @@ export type Database = {
           weaknesses?: string[] | null
         }
         Update: {
+          ai_likelihood?: number | null
+          ai_reasons?: string[] | null
           assignment_id?: string
           created_at?: string
           detailed_feedback?: string | null
           grade?: string | null
           id?: string
           max_score?: number | null
+          originality_checked_at?: string | null
+          originality_note?: string | null
           overall_score?: number | null
+          plagiarism_matches?: Json | null
+          plagiarism_score?: number | null
           raw_response?: Json | null
           strengths?: string[] | null
           study_recommendations?: string[] | null
@@ -475,6 +493,30 @@ export type Database = {
           note?: string
           student_name?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      submission_shingles: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          id: string
+          shingle_hash: number
+          user_id: string
+        }
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          id?: string
+          shingle_hash: number
+          user_id: string
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          id?: string
+          shingle_hash?: number
           user_id?: string
         }
         Relationships: []
