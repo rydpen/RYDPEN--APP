@@ -1240,6 +1240,30 @@ serve(async (req) => {
       per_question_scores: result.per_question_scores || [],
     };
 
+    // [7] Originality check (AI detection + plagiarism). Best-effort, don't fail grading.
+    try {
+      const origResp = await fetch(
+        `${Deno.env.get("SUPABASE_URL")}/functions/v1/check-originality`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: req.headers.get("Authorization") || "",
+            apikey: Deno.env.get("SUPABASE_ANON_KEY") || "",
+          },
+          body: JSON.stringify({ assignmentId }),
+        },
+      );
+      if (origResp.ok) {
+        const orig = await origResp.json();
+        Object.assign(responseResult, orig.result || {});
+      } else {
+        console.warn("originality check failed:", origResp.status);
+      }
+    } catch (e) {
+      console.warn("originality check error:", e instanceof Error ? e.message : e);
+    }
+
     return new Response(JSON.stringify({ result: responseResult }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
