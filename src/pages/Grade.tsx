@@ -582,6 +582,14 @@ const GradeContent = () => {
                                   studentName={msg.result.student_name}
                                   subject={msg.result.subject}
                                   gradeLevel={msg.result.grade_level}
+                                  assignmentId={msg.result.assignment_id}
+                                  onUpdated={(patch) =>
+                                    setMessages((prev) =>
+                                      prev.map((m) =>
+                                        m.id === msg.id ? { ...m, result: { ...m.result, ...patch } } : m
+                                      )
+                                    )
+                                  }
                                 />
                                 <div className="flex flex-wrap gap-1.5">
                                   <Button variant="ghost" size="sm" className="h-7 rounded-lg text-[11px] text-muted-foreground hover:text-foreground" onClick={() => handleCopyResult(msg)}>
