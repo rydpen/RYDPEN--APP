@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_memories: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          importance: number
+          kind: string
+          last_used_at: string | null
+          metadata: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          importance?: number
+          kind: string
+          last_used_at?: string | null
+          metadata?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          importance?: number
+          kind?: string
+          last_used_at?: string | null
+          metadata?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       assignments: {
         Row: {
           class_id: string | null
@@ -234,7 +270,9 @@ export type Database = {
       }
       grading_results: {
         Row: {
+          ai_confidence: string | null
           ai_likelihood: number | null
+          ai_pass_scores: Json | null
           ai_reasons: string[] | null
           assignment_id: string
           created_at: string
@@ -256,7 +294,9 @@ export type Database = {
           weaknesses: string[] | null
         }
         Insert: {
+          ai_confidence?: string | null
           ai_likelihood?: number | null
+          ai_pass_scores?: Json | null
           ai_reasons?: string[] | null
           assignment_id: string
           created_at?: string
@@ -278,7 +318,9 @@ export type Database = {
           weaknesses?: string[] | null
         }
         Update: {
+          ai_confidence?: string | null
           ai_likelihood?: number | null
+          ai_pass_scores?: Json | null
           ai_reasons?: string[] | null
           assignment_id?: string
           created_at?: string
@@ -345,10 +387,12 @@ export type Database = {
           grade_levels: string[]
           id: string
           institution: string | null
+          is_school_admin: boolean
           onboarding_completed_at: string | null
           pro_upsell_choice: string | null
           pro_upsell_seen_at: string | null
           role: string | null
+          school_id: string | null
           school_name: string | null
           subjects: string[]
           updated_at: string
@@ -362,10 +406,12 @@ export type Database = {
           grade_levels?: string[]
           id?: string
           institution?: string | null
+          is_school_admin?: boolean
           onboarding_completed_at?: string | null
           pro_upsell_choice?: string | null
           pro_upsell_seen_at?: string | null
           role?: string | null
+          school_id?: string | null
           school_name?: string | null
           subjects?: string[]
           updated_at?: string
@@ -379,10 +425,12 @@ export type Database = {
           grade_levels?: string[]
           id?: string
           institution?: string | null
+          is_school_admin?: boolean
           onboarding_completed_at?: string | null
           pro_upsell_choice?: string | null
           pro_upsell_seen_at?: string | null
           role?: string | null
+          school_id?: string | null
           school_name?: string | null
           subjects?: string[]
           updated_at?: string
@@ -467,6 +515,77 @@ export type Database = {
           subject?: string | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      school_activation_codes: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string
+          email: string | null
+          expires_at: string
+          id: string
+          school_id: string
+          status: string
+          used_at: string | null
+          used_by: string | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          school_id: string
+          status?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          school_id?: string
+          status?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_activation_codes_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      schools: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -558,6 +677,7 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      is_school_admin: { Args: { _user_id: string }; Returns: boolean }
       move_to_dlq: {
         Args: {
           dlq_name: string
@@ -575,6 +695,11 @@ export type Database = {
           read_ct: number
         }[]
       }
+      redeem_activation_code: {
+        Args: { _code: string; _user_email: string }
+        Returns: Json
+      }
+      user_school_id: { Args: { _user_id: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
