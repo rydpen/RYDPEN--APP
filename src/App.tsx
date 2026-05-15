@@ -11,6 +11,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PageTransition from "@/components/PageTransition";
+import { MemoryFeatureNotification } from "@/components/MemoryFeatureNotification";
 import Index from "./pages/Index";
 import Pricing from "./pages/Pricing";
 import Contact from "./pages/Contact";
@@ -56,6 +57,7 @@ const AppLayout = () => {
   return (
     <>
       <SpeedInsights />
+      <MemoryFeatureNotification />
       {!isGradePage && <Navbar />}
       <AnimatedRoutes />
       {!isGradePage && <Footer />}
