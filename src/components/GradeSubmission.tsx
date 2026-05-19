@@ -16,6 +16,7 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [progressLabel, setProgressLabel] = useState<string>("");
   const [images, setImages] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [form, setForm] = useState({
@@ -88,13 +89,45 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
       if (insertError) throw insertError;
 
       // Call grading function
+      setProgressLabel("Sending to AI…");
       const { data, error } = await supabase.functions.invoke("grade-assignment", {
         body: { assignmentId: assignment.id },
       });
 
       if (error) throw error;
 
-      toast({ title: "Grading complete!", description: `Score: ${data.result.overall_score}/100 (${data.result.grade})` });
+      const jobId = data?.job_id;
+      if (!jobId) throw new Error("No job id returned");
+
+      // Poll grading_jobs until complete/failed (timeout ~3 min)
+      const startedAt = Date.now();
+      const TIMEOUT_MS = 180_000;
+      let finalResult: any = null;
+      while (Date.now() - startedAt < TIMEOUT_MS) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const { data: job } = await supabase
+          .from("grading_jobs")
+          .select("status, progress, result_id, error")
+          .eq("id", jobId)
+          .single();
+        if (!job) continue;
+        if (job.progress) setProgressLabel(job.progress);
+        if (job.status === "failed") {
+          throw new Error(job.error || "Grading failed");
+        }
+        if (job.status === "complete" && job.result_id) {
+          const { data: gr } = await supabase
+            .from("grading_results")
+            .select("overall_score, grade")
+            .eq("id", job.result_id)
+            .single();
+          finalResult = gr;
+          break;
+        }
+      }
+      if (!finalResult) throw new Error("Grading timed out. Please check the assignment shortly.");
+
+      toast({ title: "Grading complete!", description: `Score: ${finalResult.overall_score}/100 (${finalResult.grade})` });
 
       // Reset form
       setForm({ title: "", subject: "", grade_level: "", student_name: "", text_content: "" });
@@ -106,6 +139,7 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
       toast({ title: "Grading failed", description: err.message || "Something went wrong", variant: "destructive" });
     } finally {
       setSubmitting(false);
+      setProgressLabel("");
     }
   };
 
@@ -223,7 +257,7 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
         {submitting ? (
           <>
             <Loader2 size={16} className="animate-spin" />
-            AI is grading...
+            {progressLabel || "AI is grading..."}
           </>
         ) : (
           <>
