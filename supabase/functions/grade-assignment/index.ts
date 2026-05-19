@@ -1000,11 +1000,28 @@ serve(async (req) => {
 
     await supabase.from("assignments").update({ status: "grading" }).eq("id", assignmentId);
 
-    // Build grading prompt with teacher context for student history awareness
-    const teacherContext = await buildTeacherContext(supabase, user.id);
-    let systemContent = GRADING_SYSTEM_PROMPT + teacherContext;
+    // Create background job and return immediately. The full pipeline runs async.
+    const { data: job, error: jobErr } = await supabase
+      .from("grading_jobs")
+      .insert({ assignment_id: assignmentId, user_id: user.id, status: "queued", progress: "Queued" })
+      .select()
+      .single();
+    if (jobErr || !job) throw new Error("Failed to create grading job");
 
-    if (rubricCriteria && rubricCriteria.length > 0) {
+    const authHeaderValue = req.headers.get("Authorization") || "";
+
+    const runJob = async () => {
+      const setStatus = async (status: string, progress: string, extra: Record<string, any> = {}) => {
+        await supabase.from("grading_jobs").update({ status, progress, ...extra }).eq("id", job.id);
+      };
+      try {
+        await setStatus("processing", "Reading documents…");
+
+        // Build grading prompt with teacher context for student history awareness
+        const teacherContext = await buildTeacherContext(supabase, user.id);
+        let systemContent = GRADING_SYSTEM_PROMPT + teacherContext;
+
+        if (rubricCriteria && rubricCriteria.length > 0) {
       const rubricText = rubricCriteria.map((c: any, i: number) => {
         const levelsText = c.levels?.map((l: any) => `  - ${l.label} (${l.score} pts): ${l.description || 'No description'}`).join('\n') || '';
         return `${i + 1}. ${c.name} (Weight: ${c.weight}%)\n   ${c.description || ''}\n   Performance Levels:\n${levelsText}`;
@@ -1098,14 +1115,12 @@ serve(async (req) => {
         docSummary.some((d) => d.includes("text") || d.includes("Word"));
       if (!hasAnyContent) {
         await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
-        return new Response(
-          JSON.stringify({ error: "None of the uploaded files could be read. Please re-upload as PNG, JPEG, PDF, DOCX, or TXT." }),
-          { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-        );
+        throw new Error("None of the uploaded files could be read. Please re-upload as PNG, JPEG, PDF, DOCX, or TXT.");
       }
 
       // Run NVIDIA Nemotron OCR v1 in parallel — Promise.allSettled so one failure can't break the batch
       if (imageDataUris.length > 0) {
+        await setStatus("processing", "Running NVIDIA OCR…");
         const settled = await Promise.allSettled(imageDataUris.map((uri) => runNemotronOcr(uri)));
         const ocrResults = settled.map((s) => (s.status === "fulfilled" ? s.value : null));
         ocrResultsForMeta.push(...ocrResults);
@@ -1119,112 +1134,50 @@ serve(async (req) => {
       }
     }
 
-    // ─── 7-STAGE PIPELINE (matches reference algorithm) ───
-    // [1] Extraction already done above (Nemotron OCR + decoders).
-    const pipelineMeta: any = { stages: [], models: {} };
+        // ─── 2-STAGE PIPELINE (fast + accurate) ───
+        // [1] Extraction (Nemotron OCR + decoders) already done above.
+        const pipelineMeta: any = { stages: [], models: {} };
 
-    // Build rubric block once for all stages that need it.
-    let rubricBlock = "";
-    if (rubricCriteria && rubricCriteria.length > 0) {
-      const rubricText = rubricCriteria.map((c: any, i: number) => {
-        const levelsText = c.levels?.map((l: any) => `  - ${l.label} (${l.score} pts): ${l.description || 'No description'}`).join('\n') || '';
-        return `${i + 1}. ${c.name} (Weight: ${c.weight}%)\n   ${c.description || ''}\n   Levels:\n${levelsText}`;
-      }).join('\n\n');
-      rubricBlock = `\n\n## RUBRIC: "${rubricName || 'Custom Rubric'}"\n${rubricText}`;
-    }
+        // [2] Single grading pass with full structured output.
+        await setStatus("processing", "AI is grading your assignment…");
+        const feedbackLanguage = (await supabase.from("profiles").select("feedback_language").eq("user_id", user.id).single()).data?.feedback_language || "English";
+        const gradingSystem = systemContent + `\n\nIMPORTANT: Write summary, detailed_feedback, suggestions, and study_recommendations in **${feedbackLanguage}**.`;
 
-    // [2] Triage & Interpretation
-    const triageStage = await runStage("triage", () => triageAndInterpret(LOVABLE_API_KEY, contentParts));
-    pipelineMeta.stages.push({ name: triageStage.name, ms: triageStage.ms, ok: triageStage.ok, error: triageStage.error });
-    if (!triageStage.ok || !triageStage.result) {
-      await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
-      throw new Error(`Triage stage failed: ${triageStage.error}`);
-    }
-    const triage = triageStage.result;
-    pipelineMeta.models.triage = "google/gemini-2.5-flash";
+        const gradeStart = Date.now();
+        let result: any;
+        try {
+          result = await singlePassGrade(LOVABLE_API_KEY, contentParts, gradingSystem);
+        } catch (e) {
+          // Fallback to faster Flash model on Pro failure (rate limit, etc.)
+          console.warn("Pro grading failed, retrying with Flash:", e instanceof Error ? e.message : String(e));
+          const json = await callAi(LOVABLE_API_KEY, {
+            model: "google/gemini-2.5-flash",
+            messages: [
+              { role: "system", content: gradingSystem },
+              { role: "user", content: contentParts },
+            ],
+            tools: [GRADING_TOOL],
+            tool_choice: { type: "function", function: { name: "submit_grading_result" } },
+          });
+          result = parseAiResult(json);
+          pipelineMeta.models.grading_fallback = "google/gemini-2.5-flash";
+        }
+        pipelineMeta.stages.push({ name: "grading", ms: Date.now() - gradeStart, ok: true });
+        pipelineMeta.models.grading = pipelineMeta.models.grading_fallback || "google/gemini-2.5-pro";
 
-    // Persist student/subject/grade-level info extracted by triage back onto the
-    // assignment row so the dashboard, students table, and analytics show real
-    // names instead of "Unknown".
-    try {
-      const updates: Record<string, any> = {};
-      if (triage.student_name && !assignment.student_name) updates.student_name = String(triage.student_name).trim().slice(0, 120);
-      if (triage.detected_subject && !assignment.subject) updates.subject = String(triage.detected_subject).trim().slice(0, 80);
-      if (triage.detected_grade_level && !assignment.grade_level) updates.grade_level = String(triage.detected_grade_level).trim().slice(0, 40);
-      if (Object.keys(updates).length > 0) {
-        await supabase.from("assignments").update(updates).eq("id", assignmentId);
-      }
-    } catch (e) {
-      console.warn("Failed to persist triage metadata to assignment:", e instanceof Error ? e.message : String(e));
-    }
-
-    // [3] Grading ensemble — 3 parallel passes with distinct personas
-    const personas = [
-      { name: "A-strict", model: "google/gemini-2.5-pro", prompt: "You are a strict, exacting examiner. Penalise vague or incomplete answers. Reward precision." },
-      { name: "B-balanced", model: "google/gemini-2.5-flash", prompt: "You are a balanced grader. Award credit for partial understanding while still requiring correctness for full marks." },
-      { name: "C-rubric-bound", model: "openai/gpt-5-mini", prompt: "You are a rubric-bound neutral grader. Score strictly against the rubric criteria; do not improvise." },
-    ];
-    const ensembleStage = await runStage("ensemble", async () => {
-      const settled = await Promise.allSettled(
-        personas.map((p) => gradingPass(LOVABLE_API_KEY, p.model, p.name, p.prompt, contentParts, triage, rubricBlock)),
-      );
-      const ok = settled.filter((s) => s.status === "fulfilled").map((s: any) => s.value as GradingPassResult);
-      const failed = settled.map((s, i) => s.status === "rejected" ? { persona: personas[i].name, error: String((s as any).reason) } : null).filter(Boolean);
-      if (failed.length) console.warn("[pipeline] ensemble partial failures:", failed);
-      if (ok.length === 0) throw new Error("All grading models failed");
-      return { passes: ok, failed };
-    });
-    pipelineMeta.stages.push({ name: ensembleStage.name, ms: ensembleStage.ms, ok: ensembleStage.ok, error: ensembleStage.error });
-    if (!ensembleStage.ok || !ensembleStage.result) {
-      await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
-      throw new Error(`Grading ensemble failed: ${ensembleStage.error}`);
-    }
-    const passes = ensembleStage.result.passes;
-    pipelineMeta.models.grading = personas.map((p) => p.model);
-    pipelineMeta.ensemble_passes = passes.length;
-    pipelineMeta.ensemble_failed = ensembleStage.result.failed;
-
-    // [4] Reviewer reconciliation
-    const reviewStage = await runStage("reviewer", () => reviewerReconcile(LOVABLE_API_KEY, triage, passes, rubricBlock));
-    pipelineMeta.stages.push({ name: reviewStage.name, ms: reviewStage.ms, ok: reviewStage.ok, error: reviewStage.error });
-    if (!reviewStage.ok || !reviewStage.result) {
-      await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
-      throw new Error(`Reviewer stage failed: ${reviewStage.error}`);
-    }
-    const review = reviewStage.result;
-    pipelineMeta.models.reviewer = "google/gemini-2.5-pro";
-    pipelineMeta.agreement_pct = review.agreement_pct;
-
-    // [5] Feedback generation
-    const feedbackLanguage = (await supabase.from("profiles").select("feedback_language").eq("user_id", user.id).single()).data?.feedback_language || "English";
-    const feedbackStage = await runStage("feedback", () => generateFeedback(LOVABLE_API_KEY, triage, review, feedbackLanguage));
-    pipelineMeta.stages.push({ name: feedbackStage.name, ms: feedbackStage.ms, ok: feedbackStage.ok, error: feedbackStage.error });
-    if (!feedbackStage.ok || !feedbackStage.result) {
-      await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
-      throw new Error(`Feedback stage failed: ${feedbackStage.error}`);
-    }
-    const feedback = feedbackStage.result;
-    pipelineMeta.models.feedback = "google/gemini-2.5-flash";
-
-    // [6] Assemble final result
-    const result = {
-      student_name: triage.student_name || null,
-      student_id: triage.student_id || null,
-      overall_score: review.overall_score,
-      grade: review.grade,
-      summary: feedback.summary,
-      strengths: feedback.strengths,
-      weaknesses: feedback.weaknesses,
-      detailed_feedback: feedback.detailed_feedback,
-      suggestions: feedback.suggestions,
-      study_recommendations: feedback.study_recommendations,
-      per_question_scores: review.per_question_scores,
-    };
+        // Persist student/subject/grade-level extracted by the grader back onto the assignment.
+        try {
+          const updates: Record<string, any> = {};
+          if (result.student_name && !assignment.student_name) updates.student_name = String(result.student_name).trim().slice(0, 120);
+          if (Object.keys(updates).length > 0) {
+            await supabase.from("assignments").update(updates).eq("id", assignmentId);
+          }
+        } catch {}
 
     // Attach OCR + pipeline metadata for auditability
     const ocrBlockMeta = buildOcrBlock(ocrResultsForMeta);
     if (ocrBlockMeta) pipelineMeta.ocr = ocrBlockMeta.meta;
-    const rawResponseWithMeta = { pipeline_meta: pipelineMeta, triage, review, feedback };
+    const rawResponseWithMeta = { pipeline_meta: pipelineMeta, result };
 
     const { data: gradingResult, error: insertError } = await supabase
       .from("grading_results")
@@ -1234,11 +1187,11 @@ serve(async (req) => {
         overall_score: result.overall_score,
         grade: result.grade,
         summary: result.summary,
-        strengths: result.strengths,
-        weaknesses: result.weaknesses,
-        detailed_feedback: result.detailed_feedback,
-        suggestions: result.suggestions,
-        study_recommendations: result.study_recommendations,
+        strengths: result.strengths || [],
+        weaknesses: result.weaknesses || [],
+        detailed_feedback: result.detailed_feedback || "",
+        suggestions: result.suggestions || [],
+        study_recommendations: result.study_recommendations || [],
         raw_response: rawResponseWithMeta,
       })
       .select()
@@ -1251,39 +1204,41 @@ serve(async (req) => {
 
     await supabase.from("assignments").update({ status: "completed" }).eq("id", assignmentId);
 
-    const responseResult = {
-      ...gradingResult,
-      student_name: result.student_name || gradingResult.student_name || null,
-      student_id: result.student_id || null,
-      per_question_scores: result.per_question_scores || [],
+        await setStatus("complete", "Done", { result_id: gradingResult.id });
+
+        // Best-effort originality check (don't block job completion).
+        try {
+          await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/check-originality`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: authHeaderValue,
+              apikey: Deno.env.get("SUPABASE_ANON_KEY") || "",
+            },
+            body: JSON.stringify({ assignmentId }),
+          });
+        } catch (e) {
+          console.warn("originality check error:", e instanceof Error ? e.message : e);
+        }
+      } catch (err) {
+        console.error("grade-assignment job error:", err);
+        const msg = err instanceof Error ? err.message : String(err);
+        await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
+        await setStatus("failed", "Failed", { error: msg });
+      }
     };
 
-    // [7] Originality check (AI detection + plagiarism). Best-effort, don't fail grading.
-    try {
-      const origResp = await fetch(
-        `${Deno.env.get("SUPABASE_URL")}/functions/v1/check-originality`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: req.headers.get("Authorization") || "",
-            apikey: Deno.env.get("SUPABASE_ANON_KEY") || "",
-          },
-          body: JSON.stringify({ assignmentId }),
-        },
-      );
-      if (origResp.ok) {
-        const orig = await origResp.json();
-        Object.assign(responseResult, orig.result || {});
-      } else {
-        console.warn("originality check failed:", origResp.status);
-      }
-    } catch (e) {
-      console.warn("originality check error:", e instanceof Error ? e.message : e);
+    // Run in background — return immediately so the client doesn't hit the gateway timeout.
+    // @ts-ignore EdgeRuntime is available in Supabase Edge Runtime.
+    if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) {
+      // @ts-ignore
+      EdgeRuntime.waitUntil(runJob());
+    } else {
+      runJob();
     }
 
-    return new Response(JSON.stringify({ result: responseResult }), {
-      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return new Response(JSON.stringify({ job_id: job.id }), {
+      status: 202, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
     console.error("grade-assignment error:", e);
