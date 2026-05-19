@@ -268,6 +268,42 @@ export type Database = {
         }
         Relationships: []
       }
+      grading_jobs: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          error: string | null
+          id: string
+          progress: string | null
+          result_id: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          progress?: string | null
+          result_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          progress?: string | null
+          result_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       grading_results: {
         Row: {
           ai_confidence: string | null

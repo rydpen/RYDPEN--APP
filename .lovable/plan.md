@@ -1,89 +1,85 @@
-## 1. More Accurate AI Detection
+## What's actually broken
 
-Replace the single-call Flash heuristic with a stronger multi-signal scorer:
+From the live edge-function logs and the code:
 
-- **Upgrade model + prompt** — Switch the AI-detection call from `gemini-2.5-flash` to `gemini-2.5-pro` for the linguistic judgment, with a tighter rubric (perplexity proxy, burstiness, lexical diversity, hedging cadence, mechanical perfection, hallucinated specifics, voice/persona, error patterns expected for the grade level). Few-shot examples   ----( also make sure it work also with the nvidia api bto reduce on the cost ) for "clearly human", "clearly AI", "AI-edited human" anchor the scale.
-- **Statistical pre-features** — Compute deterministic signals in the edge function before the AI call and feed them in as evidence:
-  - sentence-length mean & stdev (burstiness)
-  - type/token ratio
-  - punctuation/whitespace regularity
-  - hedge-word frequency, transition-word density
-  - n-gram repetition score
-  - average word length, % words >12 chars
-- **Two-pass + agreement** — Run the detector twice with different framings (analytic vs. holistic). Final `ai_likelihood` = average; flag "low confidence" if the two passes disagree by >25 pts. Store both raw scores in `raw_response` for transparency.
-- **Calibration & verdict thresholds** — `<25 likely_human`, `25–60 mixed`, `60–80 likely_ai`, `>80 highly_likely_ai`. Add a `confidence` field (`low|medium|high`) based on text length and inter-pass agreement.
-- **Grade-level awareness** — Pass `grade_level` and `subject` from the assignment so the model doesn't penalize a polished Form 4 essay the same way it would a Grade 3 paragraph.
-- **Frontend** — `GradingResultCard` shows the verdict + confidence badge and an "estimate, not proof" disclaimer, plus the new reason chips.
+1. **"Non-2xx status code" on upload** — `grade-assignment` runs a 4-stage sequential AI pipeline (triage → 3-way ensemble → reviewer → feedback). On real submissions it takes 30–60+ seconds. The frontend calls it with a synchronous `supabase.functions.invoke(...)`, which hits the gateway response timeout and returns "non-2xx". This is the root cause of the error the user sees.
+2. **One persona always fails on PDFs** — Persona `C-rubric-bound` uses `openai/gpt-5-mini`, which the gateway rejects with `Invalid MIME type. Only image types are supported.` whenever the upload is a PDF. Logs confirm: `ensemble partial failures: persona: "C-rubric-bound"`.
+3. **Slow OCR** — NVIDIA Nemotron is only run for PNG/JPEG images. PDFs (the common case) skip Nemotron entirely and rely on Gemini doing its own slow OCR inside the 30-second triage stage.
+4. **Quality vs. speed mismatch** — running `gemini-2.5-pro` three times in the ensemble + once in the reviewer is the bulk of the wall-clock. We don't need 3 graders to grade one paper.
 
-## 2. AI Memory (tasks, preferences, grading patterns)
+## Fix plan
 
-Give Rydpen AI persistent cross-session memory beyond the current RAG window.
+### 1. Collapse the pipeline (faster + still accurate)
 
-- **New table `ai_memories**` — `id`, `user_id`, `kind` (`fact`|`preference`|`task`|`grading_pattern`), `content` (text), `metadata` jsonb, `importance` (1–5), `last_used_at`, `created_at`. RLS: owner-only.
-- **Auto-extraction** — After each chat turn, a lightweight `gemini-2.5-flash` call extracts new memories from the user message (e.g. "I'm preparing a Grade 6 science test for Friday" → task; "I prefer concise feedback" → preference). Deduped against existing memories by embedding-free fuzzy match.
-- **Auto-recall** — On every chat request, the most relevant memories (by `kind` + recency + keyword match against the user's message) are injected into the system prompt under a new `## TEACHER MEMORY` section, alongside existing RAG context.
-- **Grading patterns** — At end of each grading run, append a compact pattern record (subject, common strengths/weaknesses, average score, notable issues) into `ai_memories` with `kind=grading_pattern`. The chat now references things like "your Grade 5 maths class has been struggling with fractions over the last 3 assignments."
-- **Task tracking** — Tasks have `status` (`open`|`done`) in metadata. AI can mark them done when the user mentions completion. New `/settings` panel "AI Memory" lets the teacher view, edit, or delete any memory (transparency + control).
-- **Token budget** — Cap injected memory at ~1.5k tokens; rank by importance × recency.
+Replace the 4-stage chain with a **2-stage** flow:
 
-## 3. School Activation Codes (admin-issued, emailed)
+```text
+[OCR + decode]  →  [Single grader pass]  →  [Feedback writer]
+```
 
-Admin-only invite flow: school admins generate codes and email them to teachers; new teachers must enter a valid code to finish onboarding.
+- **One grader call** instead of triage + 3-way ensemble + reviewer. Uses `google/gemini-2.5-pro` with the existing `submit_grading_result` tool — it already returns student name, per-question scores, overall score, and grade in one call. Triage/ensemble/review just duplicated work the grader can do directly.
+- **Feedback writer** stays (`google/gemini-2.5-flash`) so prose is generated quickly in the teacher's preferred language.
+- Net: ~3 sequential LLM calls collapse to 2, total wall time goes from ~45–60s to ~10–15s.
 
-### Roles & data
+Keep the rubric block, teacher-context block, and OCR injection exactly as today.
 
-- New table `schools`: `id`, `name`, `created_by` (admin user_id), `created_at`.
-- New table `school_activation_codes`: `id`, `school_id`, `code` (8-char A–Z/2–9, unique), `email` (intended recipient), `created_by`, `used_by` (nullable user_id), `used_at`, `expires_at` (default 30 days), `status` (`active`|`used`|`revoked`).
-- Extend `profiles`: `school_id uuid`, `is_school_admin boolean default false`.
-- RLS: school admins read/write codes for their `school_id`; teachers can only read a code by exact `code` value (for validation).
+### 2. Make NVIDIA OCR actually help on PDFs
 
-### Admin flow (new page `/school-admin`, only visible to `is_school_admin`)
+The user explicitly wants NVIDIA OCR speed. Add a PDF → image pre-step so Nemotron is used on PDFs too:
 
-- Create / rename school
-- Invite teachers: enter email(s) → generates a code per email → calls new edge function `send-activation-code` which uses the existing transactional email infrastructure (`send-transactional-email`) with a new template `activation-code.tsx` (Rydpen-branded, navy header, code in mono pill, expiry notice).
-- List of pending/used/revoked invitations with resend & revoke actions.
+- Render each PDF page to a PNG using `pdfjs-dist` (Deno-compatible via `npm:`). Cap to first 10 pages.
+- Run those page-images through the existing `runNemotronOcr` in parallel (already `Promise.allSettled`).
+- Inject the high-confidence transcript into the grader prompt, same as today.
+- Also pass the rendered page images to Gemini as `image_url` (instead of the raw PDF) so the grader sees layout/diagrams without the slow PDF pre-processing inside Gemini itself.
 
-### Teacher onboarding change
+This kills two birds: (a) Nemotron speed-up applies to PDFs, (b) the OpenAI MIME error disappears because we never send raw PDFs to any model.
 
-- Add a new Step 1 to `OnboardingDialog`: "Enter your activation code". Validates against `school_activation_codes` (active, not expired, matching email or unrestricted). On success, sets `profiles.school_id` and marks code `used`. Existing users (already onboarded) are not affected.
-- If a teacher signs up without a code, they see a "Request access from your school admin" screen; we don't auto-issue codes.
+### 3. Run grading as a background job (fixes the non-2xx error)
 
-### Bootstrapping the first admin
+Per the recommended Lovable Cloud pattern for long AI work:
 
-- Hardcoded admin emails (already used for usage-limit bypass) auto-get `is_school_admin = true` via trigger on profile creation.
-- Manual SQL note in the technical section for promoting additional admins.
+- New table `grading_jobs` (`id`, `assignment_id`, `user_id`, `status` `queued|processing|complete|failed`, `progress`, `result_id`, `error`, timestamps). RLS: owner-only.
+- `grade-assignment` returns **immediately** with `{ job_id }` after inserting the row. The actual pipeline runs inside `EdgeRuntime.waitUntil(...)` and updates `grading_jobs` as it progresses (`ocr → grading → feedback → complete`).
+- Frontend (`GradeSubmission.tsx`) replaces the synchronous invoke with: invoke → get `job_id` → poll `grading_jobs` every 2s until `complete|failed` → on complete, fetch the `grading_results` row and show it.
+- The grading UI shows a live progress label ("Reading documents…", "Grading…", "Writing feedback…") driven by `status`/`progress`.
+
+This eliminates the gateway-timeout "non-2xx" failures even on slow networks or big multi-page PDFs.
+
+### 4. Drop the failing OpenAI persona
+
+Since we're collapsing to a single grader, `openai/gpt-5-mini` is no longer in the path. If we ever bring an ensemble back, route it through Gemini models only when any non-image inputs are present (gate on MIME type).
+
+## Out of scope
+
+- No changes to chat mode, demo mode, originality detection, or AI memory extraction — only the grading path is touched.
+- No UI redesign — only the submit/polling logic and a small progress label in `GradeSubmission`.
 
 ## Technical section
 
-**Edge functions**
+**Migration**
 
-- `check-originality` — switch model to `gemini-2.5-pro`, inject computed statistical features, run two prompts, average + confidence. Also accept `grade_level`/`subject` from the assignment.
-- `chat` (existing) — before calling the model, fetch relevant `ai_memories`, inject into system prompt; after model returns, fire-and-forget `extract-memories` call.
-- `extract-memories` (new) — Flash call returning structured `{kind, content, importance, metadata}` array; upserts into `ai_memories`.
-- `grade-assignment` — after grading, write a `grading_pattern` memory.
-- `send-activation-code` (new) — admin-only (verifies caller's `is_school_admin`), generates code, inserts row, calls `send-transactional-email` with template `activation-code`.
+- `grading_jobs` table with the columns above + RLS (`auth.uid() = user_id` for select/insert/update).
 
-**Templates**
+**Edge function `grade-assignment`**
 
-- New `supabase/functions/_shared/transactional-email-templates/activation-code.tsx` registered in `registry.ts`.
+- New `processGradingJob(jobId, assignmentId, userId)` async function holding the current grading body.
+- Insert `grading_jobs` row, fire `EdgeRuntime.waitUntil(processGradingJob(...))`, return `{ job_id }` in <1s.
+- Replace `triageAndInterpret` + ensemble + `reviewerReconcile` with a single `gradingPassFull(...)` call that uses `GRADING_TOOL`. Keep `generateFeedback` step.
+- PDF handling:
+  - Add `renderPdfToPngs(bytes, maxPages=10)` using `npm:pdfjs-dist` + a tiny canvas polyfill (`npm:canvas` is not Deno; use `pdfjs-dist`'s `getDocument` + render to `OffscreenCanvas` via `npm:@napi-rs/canvas` or fall back to passing PDF directly to Gemini if rendering fails — non-blocking).
+  - Run Nemotron on rendered pages alongside any uploaded PNG/JPEG.
+- Update `grading_jobs.progress` between stages.
 
-**Frontend**
+**Frontend `src/components/GradeSubmission.tsx`**
 
-- `OnboardingDialog`: new code-entry step.
-- `Settings`: "AI Memory" section listing memories with delete buttons.
-- New `pages/SchoolAdmin.tsx`: school management + invite UI.
-- `App.tsx`: add `/school-admin` route guarded by `is_school_admin`.
-- `GradingResultCard`: add confidence badge + "highly likely AI" tier.
+- After upload + insert, invoke `grade-assignment` → `{ job_id }`.
+- Poll `grading_jobs` (Supabase select) until `status = complete | failed`. Show transient status text in the submit button.
+- On complete: call `onGradingComplete()` and toast the score (fetched from `grading_results` row by `assignment_id`).
+- On failed: surface `error` in the toast.
 
-**Migrations**
+**Files changed**
 
-- `ai_memories`, `schools`, `school_activation_codes` tables with RLS.
-- `profiles.school_id`, `profiles.is_school_admin` columns.
-- Trigger on `profiles` insert to set `is_school_admin = true` for hardcoded admin emails.
-- New columns on `grading_results`: `ai_confidence text`, `ai_pass_scores jsonb` (for the two-pass debug data).
-
-**Out of scope**
-
-- Multi-school per teacher.
-- Self-serve school registration (admins only by invite or hardcoded list for now).
-- Vector embeddings for memory recall (using keyword + recency ranking; can upgrade later).
+- `supabase/migrations/<new>.sql` — new `grading_jobs` table + RLS.
+- `supabase/functions/grade-assignment/index.ts` — pipeline collapse, PDF rasterisation + Nemotron, background job pattern.
+- `src/components/GradeSubmission.tsx` — invoke + poll, progress label.
+- `src/integrations/supabase/types.ts` — auto-updates from migration.
