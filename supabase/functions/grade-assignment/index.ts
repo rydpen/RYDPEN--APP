@@ -451,6 +451,24 @@ async function gradingPass(
   return { persona, model, ...parsed };
 }
 
+/** Single-pass full grading using the full GRADING_TOOL (collapses triage + ensemble + reviewer). */
+async function singlePassGrade(
+  apiKey: string,
+  contentParts: any[],
+  systemContent: string,
+): Promise<any> {
+  const json = await callAi(apiKey, {
+    model: "google/gemini-2.5-pro",
+    messages: [
+      { role: "system", content: systemContent },
+      { role: "user", content: contentParts },
+    ],
+    tools: [GRADING_TOOL],
+    tool_choice: { type: "function", function: { name: "submit_grading_result" } },
+  });
+  return parseAiResult(json);
+}
+
 /** Stage 4 — Reviewer reconciles ensemble passes. */
 const REVIEWER_TOOL = {
   type: "function",
