@@ -359,10 +359,43 @@ const GradeContent = () => {
 
         if (error) throw error;
 
+        const jobId = data?.job_id;
+        if (!jobId) throw new Error("No job id returned from grading");
+
+        // Poll grading_jobs for completion
+        const startedAt = Date.now();
+        const TIMEOUT_MS = 180_000;
+        let finalResult: any = null;
+        while (Date.now() - startedAt < TIMEOUT_MS) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const { data: job } = await supabase
+            .from("grading_jobs")
+            .select("status, progress, result_id, error")
+            .eq("id", jobId)
+            .single();
+          if (!job) continue;
+          if (job.progress) {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === loadingMsg.id ? { ...m, content: job.progress } : m))
+            );
+          }
+          if (job.status === "failed") throw new Error(job.error || "Grading failed");
+          if (job.status === "complete" && job.result_id) {
+            const { data: gr } = await supabase
+              .from("grading_results")
+              .select("*")
+              .eq("id", job.result_id)
+              .single();
+            finalResult = gr;
+            break;
+          }
+        }
+        if (!finalResult) throw new Error("Grading timed out");
+
         setMessages((prev) =>
           prev.map((m) =>
             m.id === loadingMsg.id
-              ? { ...m, loading: false, content: data.result.summary, result: data.result, isNew: true }
+              ? { ...m, loading: false, content: finalResult.summary, result: finalResult, isNew: true }
               : m
           )
         );
