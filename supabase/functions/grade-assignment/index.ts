@@ -409,9 +409,56 @@ Be encouraging but honest. Reference specific parts of the student's work. Tailo
       throw new Error("Failed to save grading result");
     }
 
+    // --- ORIGINALITY CHECKING (optional, async) ---
+    let originalityData = null;
+    if (assignment.text_content && assignment.text_content.trim().length > 0) {
+      try {
+        const originalityResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/check-originality`, {
+          method: "POST",
+          headers: {
+            Authorization: authHeader,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            text: assignment.text_content,
+            assignmentId: assignmentId,
+          }),
+        });
+
+        if (originalityResponse.ok) {
+          originalityData = await originalityResponse.json();
+          
+          // Update grading_results with originality data
+          const { error: updateError } = await supabase
+            .from("grading_results")
+            .update({
+              ai_likelihood: originalityData.ai_likelihood,
+              ai_confidence: originalityData.ai_confidence,
+              ai_reasons: originalityData.ai_reasons,
+              ai_verdict: originalityData.ai_verdict,
+              ai_pass_scores: originalityData.ai_pass_scores,
+              plagiarism_score: originalityData.plagiarism_score,
+              plagiarism_matches: originalityData.plagiarism_matches,
+              originality_checked_at: originalityData.originality_checked_at,
+            })
+            .eq("id", gradingResult.id);
+
+          if (updateError) {
+            console.error("Error updating originality data:", updateError);
+          }
+        } else {
+          const errorText = await originalityResponse.text();
+          console.error("Originality check failed:", originalityResponse.status, errorText);
+        }
+      } catch (e) {
+        console.error("Originality check error:", e);
+        // Continue with grading even if originality check fails
+      }
+    }
+
     await supabase.from("assignments").update({ status: "completed" }).eq("id", assignmentId);
 
-    return new Response(JSON.stringify({ result: gradingResult }), {
+    return new Response(JSON.stringify({ result: gradingResult, originality: originalityData }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
