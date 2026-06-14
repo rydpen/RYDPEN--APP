@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Area, AreaChart, BarChart, Bar } from "recharts";
+import StudentNotesCard from "@/components/dashboard/StudentNotesCard";
 
 interface AssignmentRow {
   id: string;
@@ -261,6 +262,9 @@ export default function StudentDetail() {
 
             {/* Strengths & Weaknesses summary */}
             <StrengthsWeaknesses results={results} />
+
+            {/* Quick teacher notes */}
+            <StudentNotesCard studentName={decodedName} />
           </div>
         )}
       </div>

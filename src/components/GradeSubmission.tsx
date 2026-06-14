@@ -16,6 +16,7 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [progressLabel, setProgressLabel] = useState<string>("");
   const [images, setImages] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [form, setForm] = useState({
@@ -26,11 +27,14 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
     text_content: "",
   });
 
+  const MAX_FILES = 10;
   const handleImageAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    const newImages = [...images, ...files].slice(0, 5);
+    const newImages = [...images, ...files].slice(0, MAX_FILES);
     setImages(newImages);
-    setPreviews(newImages.map((f) => URL.createObjectURL(f)));
+    setPreviews(
+      newImages.map((f) => (f.type.startsWith("image/") ? URL.createObjectURL(f) : "")),
+    );
   };
 
   const removeImage = (idx: number) => {
@@ -94,16 +98,81 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
 
       if (insertError) throw insertError;
 
+<<<<<<< HEAD
       // Call grading function with timeout
       const { data, error } = (await invokeWithTimeout(
         supabase.functions.invoke("grade-assignment", {
           body: { assignmentId: assignment.id },
         })
       )) as any;
+=======
+      // Call grading function
+      setProgressLabel("Sending to AI…");
+      const { data, error } = await supabase.functions.invoke("grade-assignment", {
+        body: { assignmentId: assignment.id },
+      });
+>>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
 
       if (error) throw error;
 
-      toast({ title: "Grading complete!", description: `Score: ${data.result.overall_score}/100 (${data.result.grade})` });
+      const jobId = data?.job_id;
+      if (!jobId) throw new Error("No job id returned");
+
+      // Wait for job via realtime subscription, with slow polling as a fallback.
+      const TIMEOUT_MS = 300_000;
+      const finalResult = await new Promise<any>((resolve, reject) => {
+        let settled = false;
+        const finish = (fn: () => void) => {
+          if (settled) return;
+          settled = true;
+          clearInterval(pollTimer);
+          clearTimeout(timeoutTimer);
+          supabase.removeChannel(channel);
+          fn();
+        };
+
+        const handleJob = async (job: any) => {
+          if (!job) return;
+          if (job.progress) setProgressLabel(job.progress);
+          if (job.status === "failed") {
+            finish(() => reject(new Error(job.error || "Grading failed")));
+            return;
+          }
+          if (job.status === "complete" && job.result_id) {
+            const { data: gr } = await supabase
+              .from("grading_results")
+              .select("overall_score, grade")
+              .eq("id", job.result_id)
+              .single();
+            finish(() => resolve(gr));
+          }
+        };
+
+        const channel = supabase
+          .channel(`grading_job_${jobId}`)
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "grading_jobs", filter: `id=eq.${jobId}` },
+            (payload) => handleJob(payload.new),
+          )
+          .subscribe();
+
+        // Fallback poll (every 5s) in case realtime drops.
+        const pollTimer = setInterval(async () => {
+          const { data: job } = await supabase
+            .from("grading_jobs")
+            .select("status, progress, result_id, error")
+            .eq("id", jobId)
+            .maybeSingle();
+          if (job) handleJob(job);
+        }, 5000);
+
+        const timeoutTimer = setTimeout(() => {
+          finish(() => reject(new Error("Grading timed out. Please check the assignment shortly.")));
+        }, TIMEOUT_MS);
+      });
+
+      toast({ title: "Grading complete!", description: `Score: ${finalResult.overall_score}/100 (${finalResult.grade})` });
 
       // Reset form
       setForm({ title: "", subject: "", grade_level: "", student_name: "", text_content: "" });
@@ -115,6 +184,7 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
       toast({ title: "Grading failed", description: err.message || "Something went wrong", variant: "destructive" });
     } finally {
       setSubmitting(false);
+      setProgressLabel("");
     }
   };
 
@@ -178,15 +248,22 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
         />
       </div>
 
-      {/* Image upload */}
+      {/* File upload — images, PDFs, DOCX, TXT */}
       <div>
         <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-          Upload Photos of Work (max 5)
+          Upload Photos or Documents (max {MAX_FILES}) — PNG, JPG, PDF, DOCX, TXT
         </label>
         <div className="flex flex-wrap gap-3">
-          {previews.map((src, idx) => (
-            <div key={idx} className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10">
-              <img src={src} alt="" className="w-full h-full object-cover" />
+          {images.map((file, idx) => (
+            <div key={idx} className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10 bg-white/5 flex items-center justify-center">
+              {previews[idx] ? (
+                <img src={previews[idx]} alt={file.name} className="w-full h-full object-cover" />
+              ) : (
+                <div className="flex flex-col items-center justify-center text-muted-foreground p-1">
+                  <FileText size={20} />
+                  <span className="text-[9px] mt-0.5 uppercase">{file.name.split(".").pop()}</span>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => removeImage(idx)}
@@ -196,7 +273,7 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
               </button>
             </div>
           ))}
-          {images.length < 5 && (
+          {images.length < MAX_FILES && (
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -210,7 +287,7 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf,.doc,.docx,.txt,.md"
           multiple
           onChange={handleImageAdd}
           className="hidden"
@@ -225,7 +302,7 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
         {submitting ? (
           <>
             <Loader2 size={16} className="animate-spin" />
-            AI is grading...
+            {progressLabel || "AI is grading..."}
           </>
         ) : (
           <>

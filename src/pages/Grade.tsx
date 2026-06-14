@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
-import { Sparkles, Upload, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown } from "lucide-react";
+import { Sparkles, Paperclip, Camera, Send, X, Loader2, Copy, Check, Download, Share2, ArrowLeft, BookOpen, ChevronDown, FileText, Mic, MicOff, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { useActiveClass } from "@/contexts/ActiveClassContext";
 import { useAuth } from "@/contexts/AuthContext";
 import GradingResultCard from "@/components/GradingResultCard";
 import GradeHistorySidebar from "@/components/GradeHistorySidebar";
@@ -11,6 +12,11 @@ import { exportAsPDF, exportAsPPTX, exportAsExcel, shareToWhatsApp } from "@/lib
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useNavigate, Link } from "react-router-dom";
 import { useTypingEffect } from "@/hooks/useTypingEffect";
+import AttachmentChip, { Attachment } from "@/components/AttachmentChip";
+import { useVoiceInput } from "@/hooks/useVoiceInput";
+import ClassSwitcher from "@/components/ClassSwitcher";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -69,6 +75,7 @@ const GradeContent = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { activeClassId } = useActiveClass();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -76,8 +83,7 @@ const GradeContent = () => {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [images, setImages] = useState<File[]>([]);
-  const [previews, setPreviews] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -85,6 +91,53 @@ const GradeContent = () => {
   const [usageInfo, setUsageInfo] = useState<{ used: number; limit: number | null; remaining: number | null; unlimited: boolean } | null>(null);
   const [rubrics, setRubrics] = useState<RubricOption[]>([]);
   const [selectedRubric, setSelectedRubric] = useState<RubricOption | null>(null);
+
+  const MAX_FILES = 10;
+  const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+
+  const appendTranscript = useCallback((text: string) => {
+    setInput((prev) => (prev ? prev.trimEnd() + " " + text.trim() : text.trim()));
+  }, []);
+  const voice = useVoiceInput(appendTranscript);
+
+  // Manual voice-note fallback when speech recognition is unavailable or fails
+  const [voiceFallbackOpen, setVoiceFallbackOpen] = useState(false);
+  const [voiceDraft, setVoiceDraft] = useState("");
+
+  // If recognition errors out, surface a friendly fallback editor instead of the raw error.
+  useEffect(() => {
+    if (voice.error && voice.error !== "unsupported") {
+      const reason =
+        voice.error === "not-allowed"
+          ? "Microphone access was blocked."
+          : voice.error === "no-speech"
+          ? "We didn't catch any speech."
+          : voice.error === "audio-capture"
+          ? "No microphone was detected."
+          : "Speech recognition isn't working right now.";
+      toast({
+        title: "Voice input unavailable",
+        description: reason + " You can type your note instead.",
+      });
+      setVoiceFallbackOpen(true);
+      voice.clearError();
+    }
+  }, [voice.error]);
+
+  const handleMicClick = () => {
+    if (!voice.supported) {
+      setVoiceFallbackOpen(true);
+      return;
+    }
+    voice.toggle();
+  };
+
+  const insertVoiceDraft = () => {
+    const text = voiceDraft.trim();
+    if (text) appendTranscript(text);
+    setVoiceDraft("");
+    setVoiceFallbackOpen(false);
+  };
 
   const fetchUsage = async () => {
     try {
@@ -152,29 +205,103 @@ const GradeContent = () => {
     fetchName();
   }, [user]);
 
-  const handleImageAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    const newImages = [...images, ...files].slice(0, 5);
-    setImages(newImages);
-    setPreviews(newImages.map((f) => URL.createObjectURL(f)));
-    e.target.value = "";
+  // Pick up a seeded prompt from Quick Analysis ("Discuss in Rydpen AI")
+  useEffect(() => {
+    try {
+      const seed = sessionStorage.getItem("rydpen_seed_prompt");
+      if (seed) {
+        sessionStorage.removeItem("rydpen_seed_prompt");
+        setInput(seed);
+        setTimeout(() => inputRef.current?.focus(), 50);
+      }
+    } catch {}
+  }, []);
+
+  const simulateProgress = (id: string, sizeBytes: number) => {
+    // Ease-out simulation scaled by file size, capped 1.5–3s
+    const duration = Math.min(3000, Math.max(1500, sizeBytes / 50_000));
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 2);
+      const pct = eased * 100;
+      setAttachments((prev) =>
+        prev.map((a) =>
+          a.id === id && a.status === "uploading"
+            ? t >= 1
+              ? { ...a, progress: 100, status: "done" }
+              : { ...a, progress: pct }
+            : a
+        )
+      );
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   };
 
-  const removeImage = (idx: number) => {
-    const newImages = images.filter((_, i) => i !== idx);
-    setImages(newImages);
-    setPreviews(newImages.map((f) => URL.createObjectURL(f)));
+  const handleFilesAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const currentBytes = attachments.reduce((s, a) => s + a.file.size, 0);
+    const slotsLeft = MAX_FILES - attachments.length;
+    if (slotsLeft <= 0) {
+      toast({ title: "Attachment limit", description: `Maximum ${MAX_FILES} files per message.`, variant: "destructive" });
+      return;
+    }
+    const accepted = files.slice(0, slotsLeft);
+    const newTotal = currentBytes + accepted.reduce((s, f) => s + f.size, 0);
+    if (newTotal > MAX_TOTAL_BYTES) {
+      toast({ title: "Files too large", description: "Combined size exceeds 50MB.", variant: "destructive" });
+      return;
+    }
+
+    const newAtts: Attachment[] = accepted.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined,
+      progress: 0,
+      status: "uploading",
+    }));
+    setAttachments((prev) => [...prev, ...newAtts]);
+    newAtts.forEach((a) => simulateProgress(a.id, a.file.size));
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachments((prev) => {
+      const target = prev.find((a) => a.id === id);
+      if (target?.preview) URL.revokeObjectURL(target.preview);
+      return prev.filter((a) => a.id !== id);
+    });
   };
 
   const isGradingRequest = (text: string, hasImages: boolean): boolean => {
+    // Attachments are the strongest signal — always grade.
     if (hasImages) return true;
-    const gradingKeywords = ["grade", "mark", "score", "assess", "evaluate", "check", "review assignment", "test", "exam", "essay", "homework", "assignment"];
-    return gradingKeywords.some((kw) => text.toLowerCase().includes(kw));
+    // Otherwise require an explicit grade verb at the START of the message.
+    // Mentioning "test" or "essay" in a question must NOT trigger grading.
+    const t = text.trim().toLowerCase();
+    if (!t) return false;
+    const explicitStarts = [
+      "grade this", "grade the", "grade my",
+      "mark this", "mark the", "mark my",
+      "score this", "score the",
+      "evaluate this", "evaluate the",
+      "assess this", "assess the",
+      "check this answer", "check the answer",
+    ];
+    return explicitStarts.some((p) => t.startsWith(p));
   };
 
   const handleSend = async () => {
     if (!user || sending) return;
-    if (!input.trim() && images.length === 0) return;
+    if (!input.trim() && attachments.length === 0) return;
+    if (voice.listening) voice.stop();
+    if (attachments.some((a) => a.status === "uploading")) {
+      toast({ title: "Still uploading", description: "Please wait for attachments to finish." });
+      return;
+    }
 
     if (usageInfo && !usageInfo.unlimited && usageInfo.remaining !== null && usageInfo.remaining <= 0) {
       toast({
@@ -189,7 +316,10 @@ const GradeContent = () => {
       id: crypto.randomUUID(),
       role: "user",
       content: input.trim(),
-      images: previews.length > 0 ? [...previews] : undefined,
+      images:
+        attachments.length > 0
+          ? attachments.map((a) => a.preview || "").filter(Boolean)
+          : undefined,
     };
 
     const loadingMsg: ChatMessage = {
@@ -201,13 +331,13 @@ const GradeContent = () => {
 
     setMessages((prev) => [...prev, userMsg, loadingMsg]);
     const currentInput = input.trim();
-    const currentImages = [...images];
+    const currentFiles = attachments.map((a) => a.file);
     setInput("");
-    setImages([]);
-    setPreviews([]);
+    setAttachments([]);
     setSending(true);
 
     try {
+<<<<<<< HEAD
       // Timeout wrapper for API calls
       const invokeWithTimeout = async (fn: Promise<any>, timeoutMs = 30000) => {
         return Promise.race([
@@ -219,6 +349,9 @@ const GradeContent = () => {
       };
 
       const hasImages = currentImages.length > 0;
+=======
+      const hasImages = currentFiles.length > 0;
+>>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
       const shouldGrade = isGradingRequest(currentInput, hasImages);
 
       if (!shouldGrade && !hasImages) {
@@ -243,7 +376,7 @@ const GradeContent = () => {
         );
       } else {
         const imageUrls: string[] = [];
-        for (const file of currentImages) {
+        for (const file of currentFiles) {
           const ext = file.name.split(".").pop();
           const path = `${user.id}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
           const { error: uploadError } = await supabase.storage.from("assignments").upload(path, file);
@@ -252,11 +385,11 @@ const GradeContent = () => {
         }
 
         const input_type = currentInput && hasImages ? "both" : hasImages ? "image" : "text";
-        const title = currentInput.slice(0, 60) || currentImages[0]?.name || "Untitled Assignment";
+        const title = currentInput.slice(0, 60) || currentFiles[0]?.name || "Untitled Assignment";
 
         const { data: assignment, error: insertError } = await supabase
           .from("assignments")
-          .insert({ user_id: user.id, title, text_content: currentInput || null, image_urls: imageUrls.length > 0 ? imageUrls : null, input_type })
+          .insert({ user_id: user.id, title, text_content: currentInput || null, image_urls: imageUrls.length > 0 ? imageUrls : null, input_type, class_id: activeClassId } as any)
           .select()
           .single();
 
@@ -276,10 +409,43 @@ const GradeContent = () => {
 
         if (error) throw error;
 
+        const jobId = data?.job_id;
+        if (!jobId) throw new Error("No job id returned from grading");
+
+        // Poll grading_jobs for completion
+        const startedAt = Date.now();
+        const TIMEOUT_MS = 180_000;
+        let finalResult: any = null;
+        while (Date.now() - startedAt < TIMEOUT_MS) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const { data: job } = await supabase
+            .from("grading_jobs")
+            .select("status, progress, result_id, error")
+            .eq("id", jobId)
+            .single();
+          if (!job) continue;
+          if (job.progress) {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === loadingMsg.id ? { ...m, content: job.progress } : m))
+            );
+          }
+          if (job.status === "failed") throw new Error(job.error || "Grading failed");
+          if (job.status === "complete" && job.result_id) {
+            const { data: gr } = await supabase
+              .from("grading_results")
+              .select("*")
+              .eq("id", job.result_id)
+              .single();
+            finalResult = gr;
+            break;
+          }
+        }
+        if (!finalResult) throw new Error("Grading timed out");
+
         setMessages((prev) =>
           prev.map((m) =>
             m.id === loadingMsg.id
-              ? { ...m, loading: false, content: data.result.summary, result: data.result, isNew: true }
+              ? { ...m, loading: false, content: finalResult.summary, result: finalResult, isNew: true }
               : m
           )
         );
@@ -332,7 +498,6 @@ const GradeContent = () => {
         detailed_feedback: r.detailed_feedback,
         suggestions: r.suggestions,
         study_recommendations: r.study_recommendations,
-        criterion_breakdown: r.criterion_breakdown,
       },
     };
     setMessages([
@@ -345,6 +510,38 @@ const GradeContent = () => {
 
   const isWelcome = messages.length === 0;
   const firstName = displayName?.split(" ")[0] || "";
+
+  const hour = new Date().getHours();
+  const timeGreeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const greetingEmoji = hour < 12 ? "🌅" : hour < 17 ? "👋" : "🌙";
+
+  const heroCards = [
+    {
+      icon: FileText,
+      title: "Grade an assignment",
+      desc: "Upload a paper or snap a photo for instant scored feedback.",
+      action: () => {
+        setInput("Grade this assignment");
+        setTimeout(() => inputRef.current?.focus(), 0);
+      },
+    },
+    {
+      icon: BookOpen,
+      title: "Plan a lesson",
+      desc: "Generate a CBC-aligned lesson plan in seconds.",
+      action: () => {
+        setInput("Plan a lesson on ");
+        setTimeout(() => inputRef.current?.focus(), 0);
+      },
+    },
+    {
+      icon: BarChart3,
+      title: "Quick class analysis",
+      desc: "Type in scores and see class performance instantly.",
+      action: () => navigate("/quick-analysis"),
+    },
+  ];
 
   return (
     <div className="h-screen flex w-full overflow-hidden bg-background">
@@ -365,6 +562,9 @@ const GradeContent = () => {
               {usageInfo.remaining}/{usageInfo.limit}
             </span>
           )}
+          <div className="mr-2 shrink-0">
+            <ClassSwitcher />
+          </div>
           <Button
             variant="ghost"
             size="sm"
@@ -388,26 +588,37 @@ const GradeContent = () => {
         <div ref={scrollRef} className="flex-1 overflow-y-auto">
           <div className="max-w-2xl mx-auto px-3 sm:px-4">
             {isWelcome ? (
-              <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-2">
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-5">
-                  <Sparkles className="w-7 h-7 sm:w-8 sm:h-8 text-primary" />
+              <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-2 py-8">
+                <div className="text-5xl sm:text-6xl mb-5 select-none" aria-hidden>
+                  {greetingEmoji}
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
-                  {displayName ? `Hey ${firstName} 👋` : "How can I help?"}
+                <h1 className="text-2xl sm:text-3xl font-semibold text-foreground mb-1.5 tracking-tight">
+                  {displayName ? `${timeGreeting}, ${firstName}` : `${timeGreeting}`}
                 </h1>
-                <p className="text-muted-foreground text-xs sm:text-sm mb-6 max-w-md">
-                  Upload a test, snap a photo, or chat — grading, lesson planning, and more.
+                <p className="text-muted-foreground text-sm sm:text-base mb-8">
+                  What would you like to work on?
                 </p>
-                <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 max-w-lg">
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => { setInput(s); inputRef.current?.focus(); }}
-                      className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-full border border-border text-xs sm:text-sm text-muted-foreground hover:text-foreground hover:border-foreground/30 hover:bg-muted/50 transition-all"
-                    >
-                      {s}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 w-full max-w-2xl">
+                  {heroCards.map((c) => {
+                    const Icon = c.icon;
+                    return (
+                      <button
+                        key={c.title}
+                        onClick={c.action}
+                        className="group flex flex-col items-start text-left gap-2 p-4 rounded-2xl border border-border bg-card hover:bg-accent/40 hover:border-foreground/20 transition-all"
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <Icon size={15} className="text-primary" />
+                        </div>
+                        <span className="text-sm font-medium text-foreground leading-tight">
+                          {c.title}
+                        </span>
+                        <span className="text-xs text-muted-foreground leading-relaxed">
+                          {c.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : (
@@ -454,6 +665,14 @@ const GradeContent = () => {
                                   studentName={msg.result.student_name}
                                   subject={msg.result.subject}
                                   gradeLevel={msg.result.grade_level}
+                                  assignmentId={msg.result.assignment_id}
+                                  onUpdated={(patch) =>
+                                    setMessages((prev) =>
+                                      prev.map((m) =>
+                                        m.id === msg.id ? { ...m, result: { ...m.result, ...patch } } : m
+                                      )
+                                    )
+                                  }
                                 />
                                 <div className="flex flex-wrap gap-1.5">
                                   <Button variant="ghost" size="sm" className="h-7 rounded-lg text-[11px] text-muted-foreground hover:text-foreground" onClick={() => handleCopyResult(msg)}>
@@ -488,7 +707,7 @@ const GradeContent = () => {
         </div>
 
         {/* Input bar */}
-        <div className="border-t border-border bg-background px-2 sm:px-4 py-2 sm:py-3 flex-shrink-0">
+        <div className="bg-background px-2 sm:px-4 py-2 sm:py-3 flex-shrink-0">
           <div className="max-w-2xl mx-auto">
             {/* Rubric selector */}
             <div className="flex items-center gap-2 mb-2">
@@ -531,35 +750,63 @@ const GradeContent = () => {
                 </span>
               )}
             </div>
-            {previews.length > 0 && (
+            {attachments.length > 0 && (
               <div className="flex gap-1.5 mb-2 overflow-x-auto pb-1">
-                {previews.map((src, i) => (
-                  <div key={i} className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border border-border flex-shrink-0">
-                    <img src={src} alt="" className="w-full h-full object-cover" />
-                    <button onClick={() => removeImage(i)} className="absolute top-0.5 right-0.5 bg-foreground/70 rounded-full p-0.5">
-                      <X size={9} className="text-background" />
-                    </button>
-                  </div>
+                {attachments.map((a) => (
+                  <AttachmentChip key={a.id} att={a} onRemove={removeAttachment} />
                 ))}
               </div>
             )}
-            <div className="flex items-end gap-1.5 sm:gap-2 rounded-2xl border border-border bg-card p-1.5 sm:p-2">
+            {voice.listening && (
+              <div
+                aria-live="polite"
+                className="mb-2 flex items-center gap-2 text-[11px] text-muted-foreground px-2"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-destructive opacity-60 motion-safe:animate-ping" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-destructive" />
+                </span>
+                Listening… {voice.interim && <span className="italic truncate">"{voice.interim}"</span>}
+              </div>
+            )}
+            <div className="flex items-end gap-1.5 sm:gap-2 rounded-3xl border border-border bg-card p-2 sm:p-2.5 shadow-sm">
               <div className="flex shrink-0">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
+                  aria-label="Attach files"
                   className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                  title="Upload files"
+                  title="Attach files"
                 >
-                  <Upload size={16} />
+                  <Paperclip size={16} />
                 </button>
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
+                  aria-label="Take photo"
                   className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   title="Take photo"
                 >
                   <Camera size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleMicClick}
+                  aria-label={voice.listening ? "Stop voice input" : "Voice input"}
+                  title={
+                    voice.listening
+                      ? "Tap to stop"
+                      : voice.supported
+                      ? "Voice input"
+                      : "Voice input (type instead)"
+                  }
+                  className={`p-2 rounded-xl transition-colors ${
+                    voice.listening
+                      ? "text-destructive bg-destructive/10 hover:bg-destructive/20 motion-safe:animate-pulse"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {voice.listening ? <MicOff size={16} /> : <Mic size={16} />}
                 </button>
               </div>
               <textarea
@@ -579,20 +826,90 @@ const GradeContent = () => {
               />
               <button
                 onClick={handleSend}
-                disabled={sending || (!input.trim() && images.length === 0)}
-                className="p-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-30 transition-colors shrink-0"
+                disabled={
+                  sending ||
+                  attachments.some((a) => a.status === "uploading") ||
+                  (!input.trim() && attachments.length === 0)
+                }
+                className="w-9 h-9 flex items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-30 transition-colors shrink-0"
               >
                 {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               </button>
             </div>
+            {isWelcome && (
+              <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
+                {SUGGESTIONS.slice(0, 3).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => { setInput(s); inputRef.current?.focus(); }}
+                    className="px-3 py-1.5 rounded-full border border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/30 hover:bg-muted/50 transition-all whitespace-nowrap"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
             <p className="text-center text-[10px] text-muted-foreground/60 mt-1.5">
               Rydpen AI can make mistakes. Verify important information.
             </p>
-            <input ref={fileInputRef} type="file" accept="image/*,.pdf" multiple onChange={handleImageAdd} className="hidden" />
-            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageAdd} className="hidden" />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,application/pdf,.doc,.docx,.txt"
+              multiple
+              onChange={handleFilesAdd}
+              className="hidden"
+            />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleFilesAdd}
+              className="hidden"
+            />
           </div>
         </div>
       </div>
+      {/* Voice fallback: type your note when speech recognition isn't available */}
+      <Dialog open={voiceFallbackOpen} onOpenChange={setVoiceFallbackOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mic size={18} /> Voice note
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {voice.supported
+              ? "The mic isn't working right now — type or paste what you wanted to say and we'll add it to your message."
+              : "Speech recognition isn't supported in this browser. Type or paste your note below and we'll add it to your message."}
+          </p>
+          <Textarea
+            value={voiceDraft}
+            onChange={(e) => setVoiceDraft(e.target.value)}
+            placeholder="Type your note here…"
+            className="min-h-[140px]"
+            autoFocus
+          />
+          <DialogFooter className="gap-2 sm:gap-2">
+            {voice.supported && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setVoiceFallbackOpen(false);
+                  setTimeout(() => voice.start(), 150);
+                }}
+              >
+                <Mic size={14} /> Try mic again
+              </Button>
+            )}
+            <Button type="button" onClick={insertVoiceDraft} disabled={!voiceDraft.trim()}>
+              Insert into message
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

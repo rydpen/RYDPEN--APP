@@ -14,8 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_memories: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          importance: number
+          kind: string
+          last_used_at: string | null
+          metadata: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          importance?: number
+          kind: string
+          last_used_at?: string | null
+          metadata?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          importance?: number
+          kind?: string
+          last_used_at?: string | null
+          metadata?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       assignments: {
         Row: {
+          class_id: string | null
           created_at: string
           grade_level: string | null
           id: string
@@ -30,6 +67,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          class_id?: string | null
           created_at?: string
           grade_level?: string | null
           id?: string
@@ -44,6 +82,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          class_id?: string | null
           created_at?: string
           grade_level?: string | null
           id?: string
@@ -56,6 +95,89 @@ export type Database = {
           title?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          archived_at: string | null
+          color: string | null
+          created_at: string
+          description: string | null
+          grade_level: string | null
+          id: string
+          name: string
+          subject: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          grade_level?: string | null
+          id?: string
+          name: string
+          subject?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          grade_level?: string | null
+          id?: string
+          name?: string
+          subject?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      demo_bookings: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          institution: string | null
+          name: string
+          notes: string | null
+          slot_date: string
+          slot_time: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          institution?: string | null
+          name: string
+          notes?: string | null
+          slot_date: string
+          slot_time: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          institution?: string | null
+          name?: string
+          notes?: string | null
+          slot_date?: string
+          slot_time?: string
+          status?: string
         }
         Relationships: []
       }
@@ -146,15 +268,59 @@ export type Database = {
         }
         Relationships: []
       }
+      grading_jobs: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          error: string | null
+          id: string
+          progress: string | null
+          result_id: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          progress?: string | null
+          result_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          progress?: string | null
+          result_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       grading_results: {
         Row: {
+          ai_confidence: string | null
+          ai_likelihood: number | null
+          ai_pass_scores: Json | null
+          ai_reasons: string[] | null
           assignment_id: string
           created_at: string
           detailed_feedback: string | null
           grade: string | null
           id: string
           max_score: number | null
+          originality_checked_at: string | null
+          originality_note: string | null
           overall_score: number | null
+          plagiarism_matches: Json | null
+          plagiarism_score: number | null
           raw_response: Json | null
           strengths: string[] | null
           study_recommendations: string[] | null
@@ -164,13 +330,21 @@ export type Database = {
           weaknesses: string[] | null
         }
         Insert: {
+          ai_confidence?: string | null
+          ai_likelihood?: number | null
+          ai_pass_scores?: Json | null
+          ai_reasons?: string[] | null
           assignment_id: string
           created_at?: string
           detailed_feedback?: string | null
           grade?: string | null
           id?: string
           max_score?: number | null
+          originality_checked_at?: string | null
+          originality_note?: string | null
           overall_score?: number | null
+          plagiarism_matches?: Json | null
+          plagiarism_score?: number | null
           raw_response?: Json | null
           strengths?: string[] | null
           study_recommendations?: string[] | null
@@ -180,13 +354,21 @@ export type Database = {
           weaknesses?: string[] | null
         }
         Update: {
+          ai_confidence?: string | null
+          ai_likelihood?: number | null
+          ai_pass_scores?: Json | null
+          ai_reasons?: string[] | null
           assignment_id?: string
           created_at?: string
           detailed_feedback?: string | null
           grade?: string | null
           id?: string
           max_score?: number | null
+          originality_checked_at?: string | null
+          originality_note?: string | null
           overall_score?: number | null
+          plagiarism_matches?: Json | null
+          plagiarism_score?: number | null
           raw_response?: Json | null
           strengths?: string[] | null
           study_recommendations?: string[] | null
@@ -237,9 +419,18 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           display_name: string | null
+          feedback_language: string
+          grade_levels: string[]
           id: string
           institution: string | null
+          is_school_admin: boolean
+          onboarding_completed_at: string | null
+          pro_upsell_choice: string | null
+          pro_upsell_seen_at: string | null
           role: string | null
+          school_id: string | null
+          school_name: string | null
+          subjects: string[]
           updated_at: string
           user_id: string
         }
@@ -247,9 +438,18 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           display_name?: string | null
+          feedback_language?: string
+          grade_levels?: string[]
           id?: string
           institution?: string | null
+          is_school_admin?: boolean
+          onboarding_completed_at?: string | null
+          pro_upsell_choice?: string | null
+          pro_upsell_seen_at?: string | null
           role?: string | null
+          school_id?: string | null
+          school_name?: string | null
+          subjects?: string[]
           updated_at?: string
           user_id: string
         }
@@ -257,13 +457,69 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           display_name?: string | null
+          feedback_language?: string
+          grade_levels?: string[]
           id?: string
           institution?: string | null
+          is_school_admin?: boolean
+          onboarding_completed_at?: string | null
+          pro_upsell_choice?: string | null
+          pro_upsell_seen_at?: string | null
           role?: string | null
+          school_id?: string | null
+          school_name?: string | null
+          subjects?: string[]
           updated_at?: string
           user_id?: string
         }
         Relationships: []
+      }
+      quick_assessments: {
+        Row: {
+          ai_summary: Json | null
+          class_id: string | null
+          created_at: string
+          id: string
+          max_score: number
+          pass_mark: number
+          subject: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ai_summary?: Json | null
+          class_id?: string | null
+          created_at?: string
+          id?: string
+          max_score?: number
+          pass_mark?: number
+          subject?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ai_summary?: Json | null
+          class_id?: string | null
+          created_at?: string
+          id?: string
+          max_score?: number
+          pass_mark?: number
+          subject?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quick_assessments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       rubrics: {
         Row: {
@@ -294,6 +550,128 @@ export type Database = {
           name?: string
           subject?: string | null
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      school_activation_codes: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string
+          email: string | null
+          expires_at: string
+          id: string
+          school_id: string
+          status: string
+          used_at: string | null
+          used_by: string | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          school_id: string
+          status?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          school_id?: string
+          status?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_activation_codes_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      schools: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      student_notes: {
+        Row: {
+          created_at: string
+          id: string
+          note: string
+          student_name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note: string
+          student_name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string
+          student_name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      submission_shingles: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          id: string
+          shingle_hash: number
+          user_id: string
+        }
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          id?: string
+          shingle_hash: number
+          user_id: string
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          id?: string
+          shingle_hash?: number
           user_id?: string
         }
         Relationships: []
@@ -335,6 +713,7 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      is_school_admin: { Args: { _user_id: string }; Returns: boolean }
       move_to_dlq: {
         Args: {
           dlq_name: string
@@ -352,6 +731,11 @@ export type Database = {
           read_ct: number
         }[]
       }
+      redeem_activation_code: {
+        Args: { _code: string; _user_email: string }
+        Returns: Json
+      }
+      user_school_id: { Args: { _user_id: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
