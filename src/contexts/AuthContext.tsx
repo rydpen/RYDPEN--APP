@@ -24,36 +24,67 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Set a timeout to prevent infinite loading
-    const timeout = setTimeout(() => {
-      console.warn("Auth check timeout - proceeding with unauthenticated state");
-      setLoading(false);
-    }, 5000); // 5 second timeout
+    let isMounted = true;
+    let retryCount = 0;
+    const maxRetries = 3;
 
-    // Check if there's a cached session first (faster)
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      clearTimeout(timeout);
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    }).catch((err) => {
-      clearTimeout(timeout);
-      console.error("Auth error:", err);
-      setLoading(false);
-    });
+    const initializeAuth = async () => {
+      try {
+        // Set a timeout to prevent infinite loading
+        const timeout = setTimeout(() => {
+          if (isMounted) {
+            console.warn("Auth check timeout - proceeding with unauthenticated state");
+            setLoading(false);
+          }
+        }, 8000); // 8 second timeout
+
+        // Try to get cached session first (faster)
+        const { data: { session }, error } = await supabase.auth.getSession();
+        
+        if (isMounted) {
+          clearTimeout(timeout);
+          
+          if (error) {
+            throw error;
+          }
+          
+          setSession(session);
+          setUser(session?.user ?? null);
+          setLoading(false);
+        }
+      } catch (err) {
+        if (isMounted) {
+          console.error("Auth error:", err);
+          
+          // Retry logic for transient network errors
+          if (retryCount < maxRetries) {
+            retryCount++;
+            console.log(`Retrying auth initialization (${retryCount}/${maxRetries})...`);
+            setTimeout(initializeAuth, 2000 * retryCount); // Exponential backoff
+          } else {
+            // Give up and proceed without auth
+            setLoading(false);
+          }
+        }
+      }
+    };
+
+    initializeAuth();
 
     // Subscribe to auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
+        if (isMounted) {
+          setSession(session);
+          setUser(session?.user ?? null);
+          setLoading(false);
+        }
       }
     );
 
     return () => {
-      clearTimeout(timeout);
-      subscription.unsubscribe();
+      isMounted = false;
+      subscription?.unsubscribe();
     };
   }, []);
 
