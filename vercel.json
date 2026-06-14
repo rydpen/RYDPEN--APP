@@ -1,5 +1,4 @@
 {
-<<<<<<< HEAD
   "headers": [
     {
       "source": "/assets/(.*)",
@@ -14,9 +13,3 @@
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
-=======
-  "rewrites": [
-    { "source": "/((?!assets/|.*\\..*).*)", "destination": "/index.html" }
-  ]
-}
->>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
