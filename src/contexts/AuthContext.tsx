@@ -26,17 +26,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     let isMounted = true;
     let retryCount = 0;
-    const maxRetries = 3;
+    const maxRetries = 2;
 
     const initializeAuth = async () => {
       try {
-        // Set a timeout to prevent infinite loading
+        // Set a shorter timeout (2s) - cached session should be instant
         const timeout = setTimeout(() => {
           if (isMounted) {
             console.warn("Auth check timeout - proceeding with unauthenticated state");
             setLoading(false);
           }
-        }, 8000); // 8 second timeout
+        }, 2000); // Reduced from 8s to 2s
 
         // Try to get cached session first (faster)
         const { data: { session }, error } = await supabase.auth.getSession();
@@ -60,7 +60,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           if (retryCount < maxRetries) {
             retryCount++;
             console.log(`Retrying auth initialization (${retryCount}/${maxRetries})...`);
-            setTimeout(initializeAuth, 2000 * retryCount); // Exponential backoff
+            setTimeout(initializeAuth, 1000 * retryCount); // Exponential backoff: 1s, 2s
           } else {
             // Give up and proceed without auth
             setLoading(false);

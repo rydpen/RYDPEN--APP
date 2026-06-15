@@ -22,9 +22,9 @@ const RotatingWords = ({ words, interval = 2800, className = "" }: RotatingWords
       <AnimatePresence mode="wait">
         <motion.span
           key={words[index]}
-          initial={{ y: 30, opacity: 0, filter: "blur(4px)" }}
-          animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
-          exit={{ y: -30, opacity: 0, filter: "blur(4px)" }}
+          initial={{ y: 30, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: -30, opacity: 0 }}
           transition={{ duration: 0.5, ease: "easeInOut" }}
           className="inline-block"
         >

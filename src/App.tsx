@@ -66,6 +66,22 @@ const AnimatedRoutes = () => {
 const AppLayout = () => {
   const location = useLocation();
   const isGradePage = location.pathname === "/grade";
+  const { loading } = useAuth();
+
+  // Show loading fallback while auth initializes
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+        <div className="flex flex-col items-center gap-4">
+          <div className="relative w-12 h-12">
+            <div className="absolute inset-0 rounded-full border-3 border-slate-200"></div>
+            <div className="absolute inset-0 rounded-full border-3 border-transparent border-t-blue-600 animate-spin"></div>
+          </div>
+          <p className="text-sm text-slate-600 font-medium">Initializing...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

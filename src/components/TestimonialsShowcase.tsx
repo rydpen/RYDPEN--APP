@@ -131,12 +131,11 @@ const TestimonialsShowcase = () => {
                   scale: isActive ? 1 : 0.55,
                   x: offset * 80,
                   y: Math.abs(offset) * 30,
-                  opacity: isActive ? 1 : 0.55,
+                  opacity: isActive ? 1 : 0.85,
                   zIndex: isActive ? 10 : 5 - Math.abs(offset),
-                  filter: isActive ? "blur(0px)" : "blur(1px)",
                 }}
                 transition={{ type: "spring", stiffness: 180, damping: 22 }}
-                whileHover={!isActive ? { scale: 0.65, opacity: 1, filter: "blur(0px) brightness(1.15)" } : {}}
+                whileHover={!isActive ? { scale: 0.65, opacity: 1 } : {}}
               >
                 <motion.div
                   className="relative w-44 h-44 xs:w-56 xs:h-56 sm:w-64 sm:h-64 md:w-80 md:h-80"
