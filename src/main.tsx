@@ -3,7 +3,6 @@ import { HelmetProvider } from "react-helmet-async";
 import App from "./App.tsx";
 import "./index.css";
 
-<<<<<<< HEAD
 // Handle uncaught promise rejections
 window.addEventListener("unhandledrejection", (event) => {
   console.error("Unhandled promise rejection:", event.reason);
@@ -18,14 +17,11 @@ window.addEventListener("error", (event) => {
 
 const rootElement = document.getElementById("root");
 if (rootElement) {
-  createRoot(rootElement).render(<App />);
+  createRoot(rootElement).render(
+    <HelmetProvider>
+      <App />
+    </HelmetProvider>
+  );
 } else {
   console.error("Root element not found!");
 }
-=======
-createRoot(document.getElementById("root")!).render(
-  <HelmetProvider>
-    <App />
-  </HelmetProvider>
-);
->>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed

@@ -1251,33 +1251,28 @@ serve(async (req) => {
 
     await supabase.from("assignments").update({ status: "completed" }).eq("id", assignmentId);
 
-<<<<<<< HEAD
-    return new Response(JSON.stringify({ result: gradingResult, originality: originalityData }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-=======
-        await setStatus("complete", "Done", { result_id: gradingResult.id });
+    await setStatus("complete", "Done", { result_id: gradingResult.id });
 
-        // Best-effort originality check (don't block job completion).
-        try {
-          await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/check-originality`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: authHeaderValue,
-              apikey: Deno.env.get("SUPABASE_ANON_KEY") || "",
-            },
-            body: JSON.stringify({ assignmentId }),
-          });
-        } catch (e) {
-          console.warn("originality check error:", e instanceof Error ? e.message : e);
-        }
-      } catch (err) {
-        console.error("grade-assignment job error:", err);
-        const msg = err instanceof Error ? err.message : String(err);
-        await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
-        await setStatus("failed", "Failed", { error: msg });
-      }
+    // Best-effort originality check (don't block job completion).
+    try {
+      await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/check-originality`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: authHeaderValue,
+          apikey: Deno.env.get("SUPABASE_ANON_KEY") || "",
+        },
+        body: JSON.stringify({ assignmentId }),
+      });
+    } catch (e) {
+      console.warn("originality check error:", e instanceof Error ? e.message : e);
+    }
+    } catch (err) {
+      console.error("grade-assignment job error:", err);
+      const msg = err instanceof Error ? err.message : String(err);
+      await supabase.from("assignments").update({ status: "failed" }).eq("id", assignmentId);
+      await setStatus("failed", "Failed", { error: msg });
+    }
     };
 
     // Run in background — return immediately so the client doesn't hit the gateway timeout.
@@ -1291,7 +1286,6 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({ job_id: job.id }), {
       status: 202, headers: { ...corsHeaders, "Content-Type": "application/json" },
->>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
     });
   } catch (e) {
     console.error("grade-assignment error:", e);

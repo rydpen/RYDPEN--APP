@@ -69,14 +69,11 @@ const AppLayout = () => {
 
   return (
     <>
-<<<<<<< HEAD
       <SpeedInsights />
       <MemoryFeatureNotification />
-=======
       <ScrollToTop />
       <OnboardingGate />
       <FirstRunTour />
->>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
       {!isGradePage && <Navbar />}
       <AnimatedRoutes />
       {!isGradePage && <Footer />}
@@ -85,7 +82,6 @@ const AppLayout = () => {
 };
 
 const App = () => (
-<<<<<<< HEAD
   <ErrorBoundary>
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
       <QueryClientProvider client={queryClient}>
@@ -95,30 +91,15 @@ const App = () => (
           <BrowserRouter>
             <Analytics />
             <AuthProvider>
-              <AppLayout />
+              <ActiveClassProvider>
+                <AppLayout />
+              </ActiveClassProvider>
             </AuthProvider>
           </BrowserRouter>
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
   </ErrorBoundary>
-=======
-  <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <AuthProvider>
-            <ActiveClassProvider>
-              <AppLayout />
-            </ActiveClassProvider>
-          </AuthProvider>
-        </BrowserRouter>
-      </TooltipProvider>
-    </QueryClientProvider>
-  </ThemeProvider>
->>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
 );
 
 export default App;

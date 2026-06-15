@@ -98,20 +98,13 @@ const GradeSubmission = ({ onGradingComplete }: Props) => {
 
       if (insertError) throw insertError;
 
-<<<<<<< HEAD
       // Call grading function with timeout
+      setProgressLabel("Sending to AI…");
       const { data, error } = (await invokeWithTimeout(
         supabase.functions.invoke("grade-assignment", {
           body: { assignmentId: assignment.id },
         })
       )) as any;
-=======
-      // Call grading function
-      setProgressLabel("Sending to AI…");
-      const { data, error } = await supabase.functions.invoke("grade-assignment", {
-        body: { assignmentId: assignment.id },
-      });
->>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
 
       if (error) throw error;
 

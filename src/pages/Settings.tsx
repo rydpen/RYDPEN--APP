@@ -45,7 +45,6 @@ const Settings = () => {
   useEffect(() => {
     const fetchProfile = async () => {
       if (!user) return;
-<<<<<<< HEAD
       try {
         const timeout = setTimeout(() => {
           console.warn("Profile fetch timeout");
@@ -67,30 +66,16 @@ const Settings = () => {
             institution: data.institution || "",
             role: data.role || "",
             avatar_url: data.avatar_url || "",
+            school_name: (data as any).school_name || "",
+            subjects: ((data as any).subjects as string[]) || [],
+            grade_levels: ((data as any).grade_levels as string[]) || [],
+            feedback_language: (data as any).feedback_language || "English",
           });
         }
       } catch (err) {
         console.error("Failed to fetch profile:", err);
       } finally {
         setLoading(false);
-=======
-      const { data } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("user_id", user.id)
-        .single();
-      if (data) {
-        setForm({
-          display_name: data.display_name || "",
-          institution: data.institution || "",
-          role: data.role || "",
-          avatar_url: data.avatar_url || "",
-          school_name: (data as any).school_name || "",
-          subjects: ((data as any).subjects as string[]) || [],
-          grade_levels: ((data as any).grade_levels as string[]) || [],
-          feedback_language: (data as any).feedback_language || "English",
-        });
->>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
       }
     };
     fetchProfile();

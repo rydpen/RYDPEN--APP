@@ -25,7 +25,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     let isMounted = true;
-<<<<<<< HEAD
     let retryCount = 0;
     const maxRetries = 3;
 
@@ -86,34 +85,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       isMounted = false;
       subscription?.unsubscribe();
-=======
-    let hasRestoredSession = false;
-
-    const syncSession = (nextSession: Session | null) => {
-      if (!isMounted) return;
-      setSession(nextSession);
-      setUser(nextSession?.user ?? null);
-
-      if (hasRestoredSession) {
-        setLoading(false);
-      }
-    };
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        syncSession(session);
-      }
-    );
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      hasRestoredSession = true;
-      syncSession(session);
-    });
-
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
->>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
     };
   }, []);
 

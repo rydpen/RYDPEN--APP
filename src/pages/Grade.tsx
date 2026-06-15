@@ -337,7 +337,6 @@ const GradeContent = () => {
     setSending(true);
 
     try {
-<<<<<<< HEAD
       // Timeout wrapper for API calls
       const invokeWithTimeout = async (fn: Promise<any>, timeoutMs = 30000) => {
         return Promise.race([
@@ -348,10 +347,7 @@ const GradeContent = () => {
         ]);
       };
 
-      const hasImages = currentImages.length > 0;
-=======
       const hasImages = currentFiles.length > 0;
->>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
       const shouldGrade = isGradingRequest(currentInput, hasImages);
 
       if (!shouldGrade && !hasImages) {

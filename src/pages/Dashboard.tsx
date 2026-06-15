@@ -33,7 +33,6 @@ const Dashboard = () => {
   useEffect(() => {
     if (!user) return;
     const load = async () => {
-<<<<<<< HEAD
       try {
         // Set timeout for data fetching
         const controller = new AbortController();
@@ -43,7 +42,7 @@ const Dashboard = () => {
           const [{ data: gradingData, error: gradingError }, { data: profile, error: profileError }] = await Promise.all([
             supabase
               .from("grading_results")
-              .select("id, overall_score, grade, created_at, assignments(title, subject, student_name, grade_level)")
+              .select("id, overall_score, grade, created_at, assignments(title, subject, student_name, grade_level, class_id)")
               .eq("user_id", user.id)
               .order("created_at", { ascending: true }),
             supabase
@@ -76,23 +75,6 @@ const Dashboard = () => {
       } finally {
         setLoading(false);
       }
-=======
-      const [{ data: gradingData }, { data: profile }] = await Promise.all([
-        supabase
-          .from("grading_results")
-          .select("id, overall_score, grade, created_at, assignments(title, subject, student_name, grade_level, class_id)")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: true }),
-        supabase
-          .from("profiles")
-          .select("display_name")
-          .eq("user_id", user.id)
-          .single(),
-      ]);
-      setResults((gradingData as any) || []);
-      setDisplayName(profile?.display_name || user.email?.split("@")[0] || "there");
-      setLoading(false);
->>>>>>> c7fd2cb4e939e175bbd0a322e0c70f7bbb7d01ed
     };
     load();
   }, [user]);
